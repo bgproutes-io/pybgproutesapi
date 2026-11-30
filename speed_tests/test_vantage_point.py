@@ -23,5 +23,5 @@ vps = vantage_points(
 
 vps = vantage_points(
     date=start_date_str,
-    return_uptime_intervals=True
+    return_status_history=True
 )

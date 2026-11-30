@@ -39,7 +39,7 @@ for source in ['routeviews', 'ris', 'pch']:
                 else:
                     all_links.add((as2, as1))
         except Exception as e:
-            print(f"Error processing batch {i // batch_size + 1}: {e}")
+            print(f"Error processing batch {i + 1}: {e}")
     
         i += 1
 

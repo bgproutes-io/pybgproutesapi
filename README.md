@@ -95,7 +95,7 @@ print(format_rib_response(rib_merged))
 
 ## 📘 API endpoints
 
-This library wraps the public API endpoints, plus internal endpoints when the server was deployed with `IS_DEPLOYED_INTERNALLY=True`:
+This library wraps the public Data API endpoints listed below:
 
 | Function          | API Endpoint       | Description                            |
 |-------------------|--------------------|----------------------------------------|
@@ -103,11 +103,7 @@ This library wraps the public API endpoints, plus internal endpoints when the se
 | `updates()`       | `/updates`         | Query BGP updates                      |
 | `rib()`           | `/rib`             | Retrieve RIB entries at a given time   |
 | `topology()`      | `/topology`        | Retrieve the AS-level topology         |
-| `messages()`      | `/messages`        | Count BGP/BMP messages in time buckets |
-| `monitoring()`    | `/monitoring`      | Aggregate BMP session counters         |
-| `bmp_rib_with_status()` | `/bmp_rib_with_status` | Internal BMP pre/post RIB status |
-| `bmp_updates_for_analysis()` | `/bmp_updates_for_analysis` | Internal BMP pre/post update analysis |
-| `route_propagation_path()` | `/route_propagation_path` | Internal route propagation graph |
+| `count()`         | `/count`           | Count BGP/BMP updates in time buckets  |
 
 Each function supports the full range of query parameters provided by the API and returns the `data` portion of the API response by default.  
 For detailed parameter descriptions, usage examples, and advanced options, refer to the official [API documentation](https://bgproutes.io/data_api).
@@ -157,39 +153,18 @@ This information can help you monitor your usage and optimize your queries to st
 
 ```python
 result = vantage_points(
-    source=["bgproutes.io"],
-    country=["FR"],
+    sources=["bgproutes.io"],
+    countries=["FR"],
     details=True
 )
 ```
 
-result will be a dictionnary with four keys:
+`result` is a dictionary with three keys:
 - `seconds`: the execution time of the request on our server
 - `bytes`: the number of bytes transferred
-- `info`: information about each VPs (`up`/`down`/`ignored`/`unknown`) for each peering protocol (`bgp` or `bmp`) 
-- `data`: the data
+- `data`: the parsed vantage-point objects
 
 With `details=False`, only the content of `data` would be returned.
-
-## 🧪 Running Tests
-
-To verify that the client and example scripts work as expected, you can run the included tests using `pytest`.
-
-### 1. Install `pytest` (if not already installed)
-
-```bash
-pip install pytest
-```
-
-### 2. Run the test suite
-
-From the root of the repository:
-
-```bash
-pytest -v
-```
-
-This will run the `test_examples.py` script, which executes example files in the `examples/` directory to ensure they run without errors.
 
 ## 📌 Advices
 

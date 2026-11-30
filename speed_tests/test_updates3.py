@@ -40,7 +40,7 @@ for batch in chunked(vps, 1):
             start_date=start_date_str,
             end_date=end_date_str,
             return_count=True,
-            exact_prefix_match=['130.79.0.0/16', '65.169.6.0/23', '91.106.223.0/24', '105.77.0.0/16'],
+            prefix_exact_match=['130.79.0.0/16', '65.169.6.0/23', '91.106.223.0/24', '105.77.0.0/16'],
             data_afi=4
         )
     except:

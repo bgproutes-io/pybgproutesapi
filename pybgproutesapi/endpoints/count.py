@@ -1,6 +1,6 @@
 from typing import Any, List, Optional, Tuple, Union
 
-from ..utils.query import _csv, get
+from ..utils.query import _csv, get, post
 from ..utils.vp import VPBGP, VPBMP
 
 
@@ -10,7 +10,7 @@ def _prefix_filter_csv(prefix_filter: Optional[Union[List[Tuple[str, str]], str]
     return prefix_filter
 
 
-def messages(
+def count(
     vps: Union[VPBGP, VPBMP, List[Union[VPBGP, VPBMP]]],
     start_date: str,
     end_date: str,
@@ -29,7 +29,7 @@ def messages(
     base_url: str = None,
     api_key: str = None,
 ) -> Any:
-    """Count BGP/BMP messages in fixed-size time buckets."""
+    """Count BGP/BMP updates in fixed-size time buckets."""
     if isinstance(vps, (VPBGP, VPBMP)):
         vps = [vps]
 
@@ -58,4 +58,10 @@ def messages(
         "aspa_status_filter": _csv(aspa_status_filter),
         "bmp_visibility": bmp_visibility,
     }
-    return get("/messages", params, details, base_url=base_url, api_key=api_key)
+    if (
+        len(vp_bgp_ids) + len(vp_bmp_ids) > 100
+        or (isinstance(aspath_exact_match, list) and len(aspath_exact_match) > 10)
+        or (isinstance(prefix_exact_match, list) and len(prefix_exact_match) > 10)
+    ):
+        return post("/count", params, details, base_url=base_url, api_key=api_key)
+    return get("/count", params, details, base_url=base_url, api_key=api_key)

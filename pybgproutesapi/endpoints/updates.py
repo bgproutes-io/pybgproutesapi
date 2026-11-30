@@ -6,7 +6,7 @@ def updates(
     vps: Union[VPBGP | VPBMP, List[VPBGP | VPBMP]],
     start_date: str,
     end_date: str,
-    bmp_feed_type: Optional[Union[List[str], str]] = None,
+    bmp_feed_type: Optional[str] = None,
     return_count: bool = False,
     data_afi: int = None,
     max_updates_to_return: Optional[int] = None,
@@ -26,8 +26,8 @@ def updates(
     api_key: str = None,
     return_rov_status: bool = False,
     return_aspa_status: bool = False,
-    rov_status_filter: list[int] = None,
-    aspa_status_filter: list[int] = None,
+    rov_status_filter: Optional[Union[List[str], str]] = None,
+    aspa_status_filter: Optional[Union[List[str], str]] = None,
     get_metadata: bool = False,
 ) -> Any:
 
@@ -43,12 +43,6 @@ def updates(
     vp_bgp_ids = []
     vp_bmp_ids = []
 
-    if rov_status_filter is not None:
-        rov_status_filter = ",".join([str(e) for e in rov_status_filter])
-
-    if aspa_status_filter is not None:
-        aspa_status_filter = ",".join([str(e) for e in aspa_status_filter])
-
     for vp in vps:
         if vp.peering_protocol == 'bgp':
             vp_bgp_ids.append(vp.unique_id)
@@ -58,7 +52,7 @@ def updates(
     params = {
         "vp_bgp_ids": _csv(vp_bgp_ids) if vp_bgp_ids else None,
         "vp_bmp_ids": _csv(vp_bmp_ids) if vp_bmp_ids else None,
-        "bmp_feed_type": _csv(bmp_feed_type),
+        "bmp_feed_type": bmp_feed_type,
         "start_date": start_date,
         "end_date": end_date,
         "data_afi": data_afi,
@@ -77,8 +71,8 @@ def updates(
         "community_negative_regexp": community_negative_regexp,
         "return_rov_status": return_rov_status,
         "return_aspa_status": return_aspa_status,
-        "rov_status_filter": rov_status_filter,
-        "aspa_status_filter": aspa_status_filter,
+        "rov_status_filter": _csv(rov_status_filter),
+        "aspa_status_filter": _csv(aspa_status_filter),
         "get_metadata": get_metadata,
     }
 

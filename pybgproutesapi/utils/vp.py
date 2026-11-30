@@ -72,7 +72,7 @@ class VPBGP(VP):
         self.peering_protocol = "bgp"
 
     def _get_comparison_key(self):
-        return (self.ip, self.vrf_name,)
+        return (self.ip, self.asn, self.vrf_name)
 
 @dataclass(eq=False)
 class VPBMP(VP):

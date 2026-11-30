@@ -8,8 +8,6 @@ This document describes the public `pybgproutesapi` Python wrappers. All functio
 
 List arguments may be passed as Python lists or as already-comma-separated strings. Prefix filters may be passed as `[("<<", "203.0.113.0/24")]` or as `"<<:203.0.113.0/24"`.
 
-Live test note: against `production_testing` (`http://192.168.130.1:8080`, API key `test`), `vantage_points`, `updates`, `rib`, `topology`, and `messages` passed smoke tests with BMP VP `1`. The `/monitoring` server endpoint returned HTTP 500 because that deployment passed no usable DB helper to the monitoring handler; the client wrapper still matches the API contract.
-
 ## `vantage_points(...)`
 
 Wraps `GET /v1/vantage_points` and returns a list of `VPBGP`/`VPBMP` objects, or a detailed envelope with parsed objects under `data`.
@@ -20,7 +18,7 @@ Important arguments:
 |---|---|---|
 | `vp_bgp_ids`, `vp_bmp_ids` | list/string | Filter by VP IDs. |
 | `vp_ips`, `vp_asns` | list/string | Filter by VP IPs or ASNs. |
-| `peering_protocol` | string/list | `bgp`, `bmp`, or omitted. |
+| `peering_protocol` | string | `bgp`, `bmp`, or omitted. |
 | `bmp_parent_ips`, `bmp_parent_asns` | list/string | BMP parent filters. |
 | `date`, `date_end` | string | UTC `YYYY-MM-DDTHH:MM:SS`. |
 | `data_afi` | int | `4`, `6`, or `None`. |
@@ -43,15 +41,15 @@ Return with `details=False` and `return_count=False`:
 
 ```python
 {
-    "bgp": {1: [[timestamp, "A", prefix, aspath, community, aspa, rpki, -1]]},
-    "bmp": {16: [[timestamp, "A", prefix, aspath, community, aspa, rpki, feed_type_id]]},
+    "bgp": {"1": [[timestamp, "A", prefix, aspath, community, aspa, rpki, -1]]},
+    "bmp": {"16": [[timestamp, "A", prefix, aspath, community, aspa, rpki, feed_type_id]]},
 }
 ```
 
 Return with `return_count=True`:
 
 ```python
-{"bgp": {1: {"A": 10, "W": 2}}, "bmp": {16: {"A": 5, "W": 1}}}
+{"bgp": {"1": {"A": 10, "W": 2}}, "bmp": {"16": {"A": 5, "W": 1}}}
 ```
 
 ## `rib(vps, date, ...)`
@@ -64,15 +62,15 @@ Return with `details=False` and `return_count=False`:
 
 ```python
 {
-    "bgp": {1: {"203.0.113.0/24": [aspath, community, aspa, rpki, -1]}},
-    "bmp": {16: {"203.0.113.0/24": [aspath, community, aspa, rpki, feed_type_id]}},
+    "bgp": {"1": {"203.0.113.0/24": [aspath, community, aspa, rpki, -1]}},
+    "bmp": {"16": {"203.0.113.0/24": [aspath, community, aspa, rpki, feed_type_id]}},
 }
 ```
 
 Return with `return_count=True`:
 
 ```python
-{"bgp": {1: 900000}, "bmp": {16: 899000}}
+{"bgp": {"1": 900000}, "bmp": {"16": 899000}}
 ```
 
 ## `topology(vps, date, ...)`
@@ -84,12 +82,12 @@ Key arguments: `date_end`, `data_afi`, `bmp_feed_type`, `directed`, `with_aspath
 Return:
 
 ```python
-{"links": [[64500, 64496]], "aspaths": [[64500, 64496, 64497]]}
+{"links": [[64500, 64496]], "aspaths": ["64500 64496 64497"]}
 ```
 
-## `messages(vps, start_date, end_date, ...)`
+## `count(vps, start_date, end_date, ...)`
 
-Wraps `GET /v1/messages`. `vps` is one VP object or a list.
+Wraps `/v1/count`. `vps` is one VP object or a list. The wrapper sends GET for small queries and POST for large VP or exact-match lists.
 
 Arguments: `interval_time`, `prefix_filter`, `prefix_exact_match`, `aspath_regexp`, `aspath_exact_match`, `community_regexp`, `rov_status_filter`, `aspa_status_filter`, `bmp_visibility`.
 
@@ -97,17 +95,20 @@ Return:
 
 ```python
 [
-    [1, "bgp", [[received_updates, received_withdraws], ...]],
-    [16, "bmp", [[received_prefixes, received_withdraws, filtered_received_prefixes, filtered_received_withdraws, announced_prefixes, announced_withdraws, filtered_announced_prefixes, filtered_announced_withdraws], ...]],
+    [1, "bgp", [[announcements, withdrawals], ...]],
+    [16, "bmp", [[
+        received_announcements,
+        received_withdrawals,
+        filtered_received_announcements,
+        filtered_received_withdrawals,
+        received_announcements_post,
+        received_withdrawals_post,
+        received_announcements_loc_rib,
+        received_withdrawals_loc_rib,
+        sent_announcements,
+        sent_withdrawals,
+        filtered_sent_announcements,
+        filtered_sent_withdrawals,
+    ], ...]],
 ]
 ```
-
-## `monitoring(start_date, end_date, ...)`
-
-Wraps `GET /v1/monitoring`.
-
-Arguments: `bmp_parent_ips`, `bmp_parent_asns`, `frequency`.
-
-Return without `frequency` is intended to be a dict keyed by `"bmp_parent_asn,bmp_parent_ip"`. Return with `frequency` is keyed first by bucket start timestamp, then by session key.
-
-Live test caveat: `production_testing` currently returns a server error for this endpoint because the deployment's monitoring DB helper is `None`.

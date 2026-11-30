@@ -7,7 +7,7 @@ def topology(
     date: str,
     date_end: str = None,
     data_afi: int = None,
-    bmp_feed_type: Optional[Union[List[str], str]] = None,
+    bmp_feed_type: Optional[str] = None,
     directed: bool = False,
     with_aspath: bool = False,
     with_updates: bool = False,
@@ -49,7 +49,7 @@ def topology(
     params = {
         "vp_bgp_ids": _csv(vp_bgp_ids) if vp_bgp_ids else None,
         "vp_bmp_ids": _csv(vp_bmp_ids) if vp_bmp_ids else None,
-        "bmp_feed_type": _csv(bmp_feed_type),
+        "bmp_feed_type": bmp_feed_type,
         "date": date,
         "date_end": date_end,
         "data_afi": data_afi,

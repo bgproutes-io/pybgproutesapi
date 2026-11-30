@@ -1,9 +1,7 @@
 # Public API Client Examples
 
-Use `base_url="http://192.168.130.1:8080"` and `api_key="test"` to run the live-test examples on `production_testing`.
-
 ```python
-from pybgproutesapi import vantage_points, updates, rib, topology, messages, monitoring
+from pybgproutesapi import vantage_points, updates, rib, topology, count
 
 BASE_URL = "https://api.bgproutes.io"
 API_KEY = None  # or set BGP_API_KEY in the environment
@@ -67,10 +65,10 @@ graph = topology(
 print(len(graph["links"]))
 ```
 
-## Count Messages
+## Count Updates
 
 ```python
-bucketed = messages(
+bucketed = count(
     vp,
     start_date="2026-06-24T18:20:00",
     end_date="2026-06-24T18:25:00",
@@ -80,19 +78,3 @@ bucketed = messages(
 )
 print(bucketed[0])
 ```
-
-## Monitoring
-
-```python
-session_counts = monitoring(
-    start_date="2026-06-24T18:20:00",
-    end_date="2026-06-24T18:25:00",
-    bmp_parent_asns=[1000],
-    frequency=300,
-    base_url=BASE_URL,
-    api_key=API_KEY,
-)
-print(session_counts.keys())
-```
-
-Live caveat: `production_testing` currently returns a server error for `/monitoring`; this call is valid for deployments where monitoring has a configured DB helper.
