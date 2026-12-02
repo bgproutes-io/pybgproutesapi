@@ -14,7 +14,7 @@ def count(
     vps: Union[VPBGP, VPBMP, List[Union[VPBGP, VPBMP]]],
     start_date: str,
     end_date: str,
-    interval_time: int = 60,
+    interval_time: Optional[int] = 300,
     prefix_filter: Optional[Union[List[Tuple[str, str]], str]] = None,
     prefix_exact_match: Optional[Union[List[str], str]] = None,
     aspath_regexp: Optional[str] = None,
