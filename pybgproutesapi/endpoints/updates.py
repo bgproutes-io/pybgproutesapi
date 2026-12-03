@@ -21,14 +21,14 @@ def updates(
     community_regexp: Optional[str] = None,
     community_negative_regexp: bool = False,
     chronological_order: bool = True,
-    details: bool = False,
-    base_url: str = None,
-    api_key: str = None,
     return_rov_status: bool = False,
     return_aspa_status: bool = False,
     rov_status_filter: Optional[Union[List[str], str]] = None,
     aspa_status_filter: Optional[Union[List[str], str]] = None,
     get_metadata: bool = False,
+    details: bool = False,
+    base_url: str = None,
+    api_key: str = None,
 ) -> Any:
 
     # Normalize prefix_filter

@@ -6,7 +6,9 @@ This document describes the public `pybgproutesapi` Python wrappers. All functio
 - `api_key`: optional API key. If omitted, `BGP_API_KEY` is read from the environment.
 - `details`: default `False`. If `False`, functions return the API `data` field only. If `True`, functions return the full API envelope with `seconds`, `bytes`, optional `info`, and `data`.
 
-List arguments may be passed as Python lists or as already-comma-separated strings. Prefix filters may be passed as `[("<<", "203.0.113.0/24")]` or as `"<<:203.0.113.0/24"`.
+Filters documented as list/string accept either a list or a comma-separated string. This includes `rov_status_filter` and `aspa_status_filter` on `rib`, `updates`, and `count`. Use a single feed name such as `"bmp_adj_in_pre"` for `bmp_feed_type`. Prefix filters accept `[("<<", "203.0.113.0/24")]` or `"<<:203.0.113.0/24"`.
+
+Pass `details`, `base_url`, and `api_key` by keyword. The `vantage_points` signature places `vrf_names` before the connection arguments. The `updates` and `rib` signatures place all query options before the HTTP response and connection arguments.
 
 ## `vantage_points(...)`
 
@@ -18,6 +20,7 @@ Important arguments:
 |---|---|---|
 | `vp_bgp_ids`, `vp_bmp_ids` | list/string | Filter by VP IDs. |
 | `vp_ips`, `vp_asns` | list/string | Filter by VP IPs or ASNs. |
+| `vrf_names` | list/string | Filter by VRF names. |
 | `peering_protocol` | string | `bgp`, `bmp`, or omitted. |
 | `bmp_parent_ips`, `bmp_parent_asns` | list/string | BMP parent filters. |
 | `date`, `date_end` | string | UTC `YYYY-MM-DDTHH:MM:SS`. |
@@ -27,9 +30,13 @@ Important arguments:
 | `status` | list/string | Status filter. |
 | `return_status_history` | bool | Include status history. |
 | `return_rib_history` | bool | Include recent RIB origin/difference history. |
-| `rib_status` | bool | Include RIB history completeness/corruption notes. |
+| `return_rib_status` | bool | Include RIB history completeness and corruption notes in `vp.rib_status`. Defaults to `False`. |
 
 Returned objects expose `unique_id` and compatibility property `id`, plus `ip`, `asn`, `peering_protocol`, RIB sizes, status fields, and BMP parent/feed fields on `VPBMP`.
+
+## `routers(...)`
+
+Wraps `GET /v1/routers`. Filter by `peering_protocol`, `vp_asns`, or `bmp_parent_asns`. Results are grouped under `bgp` and `bmp`. Each router contains its parsed `vantage_points`.
 
 ## `updates(vps, start_date, end_date, ...)`
 
@@ -88,6 +95,8 @@ Return:
 ## `count(vps, start_date, end_date, ...)`
 
 Wraps `/v1/count`. `vps` is one VP object or a list. The wrapper sends GET for small queries and POST for large VP or exact-match lists.
+
+Buckets default to 300 seconds. Omit `interval_time` or pass `None` to use that default, or pass a positive interval in seconds.
 
 Arguments: `interval_time`, `prefix_filter`, `prefix_exact_match`, `aspath_regexp`, `aspath_exact_match`, `community_regexp`, `rov_status_filter`, `aspa_status_filter`, `bmp_visibility`.
 

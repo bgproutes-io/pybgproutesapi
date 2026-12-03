@@ -17,8 +17,6 @@ def rib(
     community_regexp: Optional[str] = None,
     community_negative_regexp: bool = False,
     return_count: bool = False,
-    details: bool = False,
-    base_url: str = None,
     return_rov_status: bool = False,
     get_live_rov_status: bool = False,
     return_aspa_status: bool = False,
@@ -26,8 +24,10 @@ def rib(
     aspa_status_filter: Optional[Union[List[str], str]] = None,
     start_index: Optional[int] = None,
     stop_index: Optional[int] = None,
-    api_key: str = None,
     get_metadata: bool = False,
+    details: bool = False,
+    base_url: str = None,
+    api_key: str = None,
 ) -> Any:
     # Normalize prefix_filter
     if isinstance(prefix_filter, list):

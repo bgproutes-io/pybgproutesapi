@@ -1,7 +1,7 @@
 # Public API Client Examples
 
 ```python
-from pybgproutesapi import vantage_points, updates, rib, topology, count
+from pybgproutesapi import count, rib, routers, topology, updates, vantage_points
 
 BASE_URL = "https://api.bgproutes.io"
 API_KEY = None  # or set BGP_API_KEY in the environment
@@ -13,13 +13,20 @@ API_KEY = None  # or set BGP_API_KEY in the environment
 vps = vantage_points(
     vp_bmp_ids=[1],
     return_rib_history=True,
-    rib_status=True,
+    return_rib_status=True,
     base_url=BASE_URL,
     api_key=API_KEY,
 )
 vp = vps[0]
 print(vp.id, vp.ip, vp.bmp_feed_types)
 print(vp.rib_history, vp.rib_status)
+```
+
+## List BMP Routers
+
+```python
+bmp_routers = routers(peering_protocol="bmp", base_url=BASE_URL, api_key=API_KEY)
+print(len(bmp_routers["bmp"]))
 ```
 
 ## Count Updates
@@ -65,14 +72,13 @@ graph = topology(
 print(len(graph["links"]))
 ```
 
-## Count Updates
+## Count Updates in Five-Minute Buckets
 
 ```python
 bucketed = count(
     vp,
     start_date="2026-06-24T18:20:00",
     end_date="2026-06-24T18:25:00",
-    interval_time=60,
     base_url=BASE_URL,
     api_key=API_KEY,
 )

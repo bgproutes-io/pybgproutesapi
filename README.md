@@ -100,6 +100,7 @@ This library wraps the public Data API endpoints listed below:
 | Function          | API Endpoint       | Description                            |
 |-------------------|--------------------|----------------------------------------|
 | `vantage_points()`| `/vantage_points`  | List and filter vantage point metadata |
+| `routers()`       | `/routers`         | List routers and their vantage points |
 | `updates()`       | `/updates`         | Query BGP updates                      |
 | `rib()`           | `/rib`             | Retrieve RIB entries at a given time   |
 | `topology()`      | `/topology`        | Retrieve the AS-level topology         |
@@ -110,11 +111,9 @@ For detailed parameter descriptions, usage examples, and advanced options, refer
 
 ## List Format
 
-A key difference between the REST API and this Python client is how list parameters are handled.  
-> - In the API (via HTTP), list values must be provided as **comma-separated strings**.  
-> - In the Python client, the same parameters should be passed as **Python lists**.
+The Python client accepts lists or comma-separated strings for filters such as `prefix_exact_match`, `aspath_exact_match`, `as_to_ignore`, `rov_status_filter`, and `aspa_status_filter`. Use a single string for `bmp_feed_type`. For `prefix_filter`, pass a list of operator/prefix pairs or its comma-separated form.
 
-This applies specifically to the parameters `prefix_exact_match`, `aspath_exact_match`, and `prefix_filter`, `as_to_ignore`. If any of these are provided with an invalid type, a `TypeError` will be raised with a descriptive message.
+See the [Python client reference](docs/public_api_client_documentation.md) and [examples](docs/public_api_client_examples.md) for parameter defaults and response formats.
 
 ## Date Format
 

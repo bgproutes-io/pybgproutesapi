@@ -29,9 +29,9 @@ def vantage_points(
     return_rib_status: Optional[bool] = False,
     return_metadata: Optional[bool] = False,
     details: Optional[bool] = False,
+    vrf_names: Optional[Union[List[str], str]] = None,
     base_url: str = None,
     api_key: str = None,
-    vrf_names: Optional[Union[List[str], str]] = None,
 ) -> List[Union[VPBGP, VPBMP]]:
     # Normalize params to CSV where the API expects comma-separated strings
     params = {
