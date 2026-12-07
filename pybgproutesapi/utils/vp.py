@@ -7,7 +7,7 @@ class VP:
     unique_id: int
     ip: str
     asn: int
-    vrf_name: str
+    vrf_name: Optional[str] = 'unspecified'
     source: Optional[str] = None
     rib_size_v4: Optional[int] = None
     rib_size_v6: Optional[int] = None
