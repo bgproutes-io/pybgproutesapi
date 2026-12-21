@@ -18,11 +18,11 @@ def _csv(val: list[Any] | str | None) -> str | None:
 
 
 def _request(method, path, details, base_url, api_key, **kwargs):
-    origin = oauth.api_url(base_url)
-    url = f"{origin}/{API_VERSION}{path}"
     key = api_key if api_key is not None else os.getenv("BGP_API_KEY")
     if api_key == "":
         raise OSError("An explicit API key must not be empty.")
+    origin = oauth.api_url(base_url, api_key=bool(key))
+    url = f"{origin}/{API_VERSION}{path}"
 
     # Never follow a redirect with credentials. In particular, requests does
     # not automatically strip custom x-api-key headers on a change of host.

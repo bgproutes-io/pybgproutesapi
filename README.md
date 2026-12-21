@@ -18,20 +18,23 @@ Choose one method. All work with the same Python scripts.
 
 ### OAuth on a remote server
 
-On a deployment that supports Data API device login, run the following in a
-shell with an unlocked credential store.
+Run this on the machine where your Python script will run.
 
 ```bash
-unset BGP_API_KEY
 bgproutes login --device
-bgproutes status
 ```
 
 Open the printed URL on a phone or laptop and enter the code from your
-terminal. Sign in, select your historical API key and approve. The terminal
-waits for approval without opening a browser or listening on a port. Use
-`bgproutes logout` to revoke the connection. See the [OAuth guide](docs/oauth.md)
-for test settings and headless Linux setup.
+terminal. Sign in, select your historical API key and approve. You can now
+run your script. Use `bgproutes status` to check your login and
+`bgproutes logout` to revoke it.
+
+On headless Linux, the client can use the kernel keyring across SSH sessions
+without a desktop or a helper shell. The Data API defaults to
+`https://api.bgproutes.io`. To use another deployment, set `BGP_API_BASE_URL`
+before login and keep it set for your script. The issuer must support device
+login for that API. See the [OAuth guide](docs/oauth.md) for deployment
+settings and credential storage.
 
 ### OAuth on a personal computer
 

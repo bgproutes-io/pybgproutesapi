@@ -2,7 +2,7 @@
 
 This document describes the public `pybgproutesapi` Python wrappers. All functions accept:
 
-- `base_url` selects the Data API origin. The default comes from `BGP_API_BASE_URL` or `https://api.bgproutes.io`. The client appends `/v1`.
+- `base_url` selects the Data API origin and overrides `BGP_API_BASE_URL`. The default is `https://api.bgproutes.io`. An installation can supply [OAuth defaults](oauth.md#select-the-data-api) for a test deployment. The client appends `/v1`.
 - `api_key` supplies an explicit API key. If omitted or set to `None`, the client uses `BGP_API_KEY` when set, then a saved [OAuth login](oauth.md) for the current issuer and API origin. A rejected credential never triggers a switch to another identity.
 - `details`: default `False`. If `False`, functions return the API `data` field only. If `True`, functions return the full API envelope with `seconds`, `bytes`, optional `info`, and `data`.
 
@@ -12,8 +12,9 @@ Pass `details`, `base_url`, and `api_key` by keyword. Pass `vrf_names` by keywor
 
 ## Local OAuth session
 
-On a Data API deployment with OAuth support, use `bgproutes login` once before
-running a script. The Python equivalents are `pybgproutesapi.login()`,
+On a remote server, run `bgproutes login --device` and approve on your phone
+or laptop. For browser callback login, use `bgproutes login`. The Python
+equivalents are `pybgproutesapi.login(device=True)`, `pybgproutesapi.login()`,
 `pybgproutesapi.status()` and `pybgproutesapi.logout()`. Queries never open a
 browser automatically. Catch `pybgproutesapi.OAuthError` for OAuth failures.
 See [OAuth sign-in](oauth.md) for browser options, refresh and revocation.

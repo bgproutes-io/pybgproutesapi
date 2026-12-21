@@ -3,9 +3,11 @@
 import hashlib
 import json
 import re
+import sys
 import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
+from functools import cached_property
 from pathlib import Path
 
 from .utils.errors import OAuthError
@@ -40,6 +42,10 @@ class Credentials:
         return self.expires_at <= time.time() + 30
 
 
+class _NoDesktopKeyring(OAuthError):
+    pass
+
+
 def _native_keyring():
     # A ChainerBackend can silently fall back to a third-party plaintext file.
     import keyring
@@ -56,9 +62,8 @@ def _native_keyring():
             "keyring.backends.kwallet",
         }:
             return backend
-    raise OAuthError(
-        "No supported OS keyring. Enable Keychain, Credential Manager, Secret Service "
-        "or KWallet, or use BGP_API_KEY."
+    raise _NoDesktopKeyring(
+        "No supported OS keyring. Enable a credential store or use BGP_API_KEY."
     )
 
 
@@ -81,9 +86,25 @@ class CredentialStore:
         except Timeout:
             raise OAuthError("Another process is updating the login. Try again.") from None
 
+    @cached_property
+    def _backend(self):
+        try:
+            return _native_keyring()
+        except _NoDesktopKeyring:
+            if sys.platform != "linux":
+                raise
+        from ._linux_keyring import LinuxKeyring
+
+        try:
+            return LinuxKeyring()
+        except (OSError, AttributeError):
+            raise OAuthError(
+                "The Linux kernel keyring is unavailable. Use an OS keyring or BGP_API_KEY."
+            ) from None
+
     def _keyring(self, method, *args):
         try:
-            return getattr(_native_keyring(), method)(self.service, "oauth", *args)
+            return getattr(self._backend, method)(self.service, "oauth", *args)
         except OAuthError:
             raise
         except Exception:  # noqa: BLE001

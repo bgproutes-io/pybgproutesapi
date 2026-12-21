@@ -211,6 +211,21 @@ class OAuthTests(unittest.TestCase):
             self.assertNotIn(secret, output.getvalue())
         return output.getvalue()
 
+    def test_device_login_without_endpoint_environment_variables(self):
+        del os.environ["BGP_OAUTH_ISSUER"], os.environ["BGP_API_BASE_URL"]
+        defaults = (self.issuer.origin, self.data.origin)
+        with (
+            patch.object(oauth, "_installation_defaults", return_value=defaults),
+            patch.object(oauth.time, "sleep"),
+        ):
+            self.assertIn(self.data.origin, self.command("login", "--device"))
+            self.assertEqual(self.issuer.device_form["resource"], self.data.origin)
+            self.assertIn("Signed in", self.command("status"))
+            api.vantage_points()
+            self.assertEqual(self.data.calls[-1][3]["Authorization"], "Bearer access-1")
+            self.command("logout")
+            self.assertFalse(self.keyring.items)
+
     def test_device_login_polling_and_refresh(self):
         self.issuer.poll_errors = ["authorization_pending", "slow_down", "authorization_pending"]
         with (

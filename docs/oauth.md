@@ -11,15 +11,12 @@ reserved for MCP clients.
 
 ## Sign in with a device code
 
-Run these commands where the Python script will execute, in a shell with an
-unlocked OS keyring. For a test deployment, first set the two environment
-variables under [Test deployments](#test-deployments).
+Once the package is installed, run this command on the machine where your
+Python script will execute. For a different deployment, see
+[Select the Data API](#select-the-data-api).
 
 ```bash
-python -m pip install .
-unset BGP_API_KEY
 bgproutes login --device
-bgproutes status
 ```
 
 1. Keep the terminal open. Open the displayed verification URL on your phone
@@ -99,78 +96,88 @@ seconds. Login and logout return no credentials.
 
 API keys use `x-api-key`. OAuth uses `Authorization: Bearer`. Both GET and POST
 use the same selection rules. The client refuses redirects and never falls
-back to another credential after a rejected request.
+back to another credential after a rejected request. If you previously set
+`BGP_API_KEY`, use `unset BGP_API_KEY` to let scripts use the saved login.
 
 The OS keyring stores the public client ID, access token, refresh token when
-issued, and expiry time. Supported backends include macOS Keychain, Windows
-Credential Manager, Linux Secret Service and KWallet. The client never saves
+issued, and expiry time. The client prefers macOS Keychain, Windows
+Credential Manager, Linux Secret Service or KWallet. The client never saves
 the original API key or falls back to a plaintext token file. A lock file
 under the user cache directory coordinates refresh across processes and holds
 no tokens. Only run trusted programs under an account that can access your
 keyring.
 
+On Linux without a supported desktop keyring, the client automatically uses
+the [persistent kernel keyring](https://man7.org/linux/man-pages/man7/persistent-keyring.7.html)
+through `libkeyutils.so.1`. Processes running as the same Linux user can reuse
+the login across SSH sessions. The kernel keeps these credentials in memory.
+After a reboot or the system's keyring inactivity timeout, sign in again.
+If the kernel keyring is unavailable (for example, in a restricted container),
+use a supported OS keyring or supply an API key through a secret manager.
+
 The client refreshes a token when a request occurs within 30 seconds of expiry.
 It retries an unauthorized (HTTP 401) OAuth request at most once after checking
 the saved token and refreshing when needed. It does not retry a 403 or 429.
 A revoked refresh grant clears the local login. Run `bgproutes login` again
-if authorization has expired, adding `--device` for device login. On servers without a keyring, use an API key
-through a secret manager or `BGP_API_KEY`.
+if authorization has expired, adding `--device` for device login.
 
-## Test deployments
+## Select the Data API
 
-The defaults are `https://oauth.bgproutes.io` for `BGP_OAUTH_ISSUER` and
-`https://api.bgproutes.io` for `BGP_API_BASE_URL`. Set both variables before
-login and keep them set for queries, status and logout. Only use origins
-you trust. Use HTTPS except for local tests on literal `127.0.0.1`.
-
-For example, a client running on the same host as the test API can use the following.
+The client defaults to `https://api.bgproutes.io` for the Data API and
+`https://oauth.bgproutes.io` for the issuer. The API can run on a different
+machine from Python. To select a different remote API, set its HTTPS origin
+before login. Omit the `/v1` path.
 
 ```bash
-export BGP_OAUTH_ISSUER=https://test.bgproutes.io
-export BGP_API_BASE_URL=http://127.0.0.1:10506
-unset BGP_API_KEY
+export BGP_API_BASE_URL=https://api.example.org
 bgproutes login --device
-python ovh.py
-bgproutes logout
 ```
 
-If Python runs on a laptop and the API only listens on a remote server’s
-loopback interface, forward the API port first. This is separate from login.
-Use the same origin that the issuer has configured for the Data API.
+Set `BGP_OAUTH_ISSUER` as well if your deployment uses a different issuer.
+Keep the same settings for queries, status and logout. The issuer must
+authorize the exact API origin and the API must accept that audience.
+An explicit Python `base_url=` overrides `BGP_API_BASE_URL` for one query.
+Changing origins requires a separate login. Only use origins you trust.
 
-## Sign in over SSH
+### Test deployments
 
-If you see `No supported OS keyring`, the client stopped before contacting the
-issuer. The Python `keyring` package needs a working credential service. The
-simplest option is to run Python and the browser on your laptop and forward
-the Data API port if necessary.
+For an isolated test installation, an administrator can put both OAuth
+defaults in `etc/pybgproutesapi/oauth.json` under the Python environment's
+`sys.prefix`. The following example is for a test API bound to the same
+machine as the client.
 
-For Python on a remote Linux host, prefer `bgproutes login --device`. Follow
-the [headless Linux instructions for Secret Service](https://keyring.readthedocs.io/en/latest/#using-keyring-on-headless-linux-systems)
-if necessary. Run login and your scripts in the same unlocked keyring session.
+```json
+{
+  "issuer": "https://test.bgproutes.io",
+  "api_base_url": "http://127.0.0.1:10506"
+}
+```
 
-For the browser callback flow only, keep the browser on your laptop and
-forward the callback to the remote CLI. Start the SSH session on the laptop.
+This optional file contains no secrets. It lets the CLI and Python use the
+same settings without shell exports. Environment variables take precedence.
+Requests made with an API key ignore the file and use the explicit URL,
+`BGP_API_BASE_URL` or the public Data API default. OAuth allows HTTP only
+on the literal address `127.0.0.1`.
+
+## Browser callback over SSH
+
+For device login, skip this section. If the issuer supports only browser
+callbacks, forward the callback to the remote CLI. Start SSH on the laptop.
 
 ```bash
 ssh -L 127.0.0.1:18765:127.0.0.1:18765 user@host
 ```
 
-On the server, activate your virtual environment and configure the issuer and
-Data API origin. Keep the following commands and your Python scripts in the
-same keyring session.
+On the server, run the CLI from your Python environment.
 
 ```bash
-unset BGP_API_KEY
-bgproutes status
 bgproutes login --no-browser --port 18765
 ```
 
 Open the printed URL on the laptop while the command is waiting. The tunnel
 carries the browser redirect to the server's loopback listener. The
-`--no-browser` option only changes how the URL opens. It still requires a
-keyring. Run `bgproutes logout` before closing a temporary keyring session.
-Discarding the local tokens alone leaves the remote grant active.
+`--no-browser` option only changes how the URL opens. Run `bgproutes logout`
+when finished. Discarding the local tokens alone leaves the remote grant active.
 
 ## Server contract
 
@@ -198,5 +205,6 @@ Discarding the local tokens alone leaves the remote grant active.
   Data API resource. Register that resource on the server before testing.
 
 Run `python -m unittest discover -s tests -v` from the checkout to exercise
-the client locally. The tests use loopback HTTP servers and an in-memory
-keyring. They do not require a live account.
+the client locally. The tests use loopback HTTP servers and fake credentials.
+On supported Linux hosts one test creates and removes a randomly named
+kernel keyring entry. No live account is required.

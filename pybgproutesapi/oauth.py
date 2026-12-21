@@ -2,10 +2,14 @@
 
 import base64
 import hashlib
+import json
 import os
 import re
 import secrets
+import sys
 import time
+from functools import cache
+from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
 import requests
@@ -20,10 +24,30 @@ DEVICE_CLIENT = "pybgproutesapi"
 DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 
 
-def api_url(base_url=None):
-    return (base_url if base_url is not None else os.getenv("BGP_API_BASE_URL", BASE_URL)).rstrip(
-        "/"
-    )
+@cache
+def _installation_defaults():
+    """Optional OAuth-only defaults for an isolated deployment of this Python environment."""
+    path = Path(sys.prefix) / "etc" / "pybgproutesapi" / "oauth.json"
+    try:
+        settings = json.loads(path.read_text(encoding="utf-8"))
+        issuer = settings["issuer"]
+        resource = settings["api_base_url"]
+        if not isinstance(issuer, str) or not isinstance(resource, str):
+            raise TypeError
+        return _origin(issuer.rstrip("/")), _origin(resource.rstrip("/"))
+    except FileNotFoundError:
+        return OAUTH_ISSUER, BASE_URL
+    except (OSError, ValueError, KeyError, TypeError):
+        raise OAuthError(f"Cannot read OAuth settings in {path}.") from None
+
+
+def api_url(base_url=None, *, api_key=False):
+    if base_url is None:
+        base_url = os.getenv("BGP_API_BASE_URL")
+    if base_url is None:
+        # A local OAuth test installation must never redirect regular API keys.
+        base_url = BASE_URL if api_key else _installation_defaults()[1]
+    return base_url.rstrip("/")
 
 
 def _origin(value):
@@ -91,7 +115,10 @@ def _request(url, *, data=None, payload=None, revoke=False):
 
 class _Client:
     def __init__(self, base_url=None):
-        self.issuer = _origin(os.getenv("BGP_OAUTH_ISSUER", OAUTH_ISSUER).rstrip("/"))
+        issuer = os.getenv("BGP_OAUTH_ISSUER")
+        if issuer is None:
+            issuer = _installation_defaults()[0]
+        self.issuer = _origin(issuer.rstrip("/"))
         self.resource = _origin(api_url(base_url))
         self.store = CredentialStore(self.issuer, self.resource)
 
