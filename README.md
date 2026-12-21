@@ -5,40 +5,57 @@ It provides convenient functions to query BGP vantage points, updates, and RIB s
 
 ## Installation
 
-<!-- ### Option 1: Install from PyPI (recommended)
+Use Python 3.10 or later. From a checkout of this package, install into your
+current Python environment.
 
 ```bash
-pip install pybgproutesapi
+python -m pip install .
 ```
 
-### Option 2: Install from source -->
+## Sign in
+
+Choose one method. Both work with the same Python scripts.
+
+### OAuth on a personal computer
+
+This requires a deployment that issues and accepts **Data API** access tokens.
+The existing MCP-only issuer cannot authorize Python Data API calls yet.
 
 ```bash
-git clone https://github.com/bgproutes-io/pybgproutesapi.git
-cd pybgproutesapi
-pip install .
+bgproutes login
+bgproutes status
 ```
 
-## 🚀 Quickstart
+In the browser, sign in, select your historical API key and approve access.
+The client saves tokens in your OS keyring and refreshes them automatically.
+Use `bgproutes logout` to revoke the grant and clear the saved login.
+See the [OAuth guide](docs/oauth.md) for test deployments and troubleshooting.
 
-1. **Log in to [bgproutes.io](https://bgproutes.io) and [generate a new API key](https://bgproutes.io/apikey)** to query historical data.
+### API key
 
-2. **Set your API key**:
-
-You can set the API key either via the shell **(recommended for security)**:
+For existing deployments, CI and machines without an OS keyring, create a
+historical key in [Your API keys](https://personal.bgproutes.io) and supply
+it through `BGP_API_KEY`. For example, in Bash you can enter it without
+recording the value in your shell history.
 
 ```bash
-export BGP_API_KEY=your-api-key
+read -rs -p "Data API key: " BGP_API_KEY
+export BGP_API_KEY
 ```
 
-Or directly in your Python code (useful for notebooks or quick scripts):
+An explicit `api_key=` argument takes precedence over `BGP_API_KEY`, followed
+by the saved OAuth login. Run `unset BGP_API_KEY` to use OAuth in that shell.
+
+## Quickstart
 
 ```python
-import os
-os.environ["BGP_API_KEY"] = "your-api-key"
+from pybgproutesapi import vantage_points
+
+for vp in vantage_points(vp_asns=[16276]):
+    print(vp.peering_protocol, vp.unique_id, vp.ip, vp.asn)
 ```
 
-3. **Use the library**:
+## Batch updates and RIB snapshots
 
 ```python
 from pybgproutesapi import vantage_points, updates, rib, format_updates_response, format_rib_response, chunked, merge_responses

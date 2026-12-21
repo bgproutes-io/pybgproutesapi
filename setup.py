@@ -9,7 +9,11 @@ setup(
     packages=find_packages(),
     install_requires=[
         "requests>=2.25.0",
+        "keyring>=25",
+        "filelock>=3.13",
+        "platformdirs>=3",
     ],
+    entry_points={"console_scripts": ["bgproutes=pybgproutesapi.__main__:main"]},
     python_requires=">=3.10",
     classifiers=[
         "Programming Language :: Python :: 3",

@@ -6,6 +6,8 @@ from .endpoints.topology import topology
 from .endpoints.count import count
 from .utils.prints import format_updates_response, format_rib_response
 from .utils.helpers import chunked, merge_responses
+from .oauth import login, logout, status
+from .utils.errors import OAuthError
 
 __all__ = [
     "vantage_points",
@@ -18,4 +20,8 @@ __all__ = [
     "format_rib_response",
     "chunked",
     "merge_responses",
-    ]
+    "login",
+    "logout",
+    "status",
+    "OAuthError",
+]

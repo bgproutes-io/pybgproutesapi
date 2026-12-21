@@ -2,6 +2,9 @@ class BGPAPIError(Exception):
     """Base class for all BGP API-related errors."""
     pass
 
+class OAuthError(BGPAPIError):
+    """OAuth sign-in, storage or authorization failed."""
+
 class InvalidAPIKeyError(BGPAPIError):
     """Raised when an invalid API key is provided."""
     pass

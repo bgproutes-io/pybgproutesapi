@@ -2,13 +2,21 @@
 
 This document describes the public `pybgproutesapi` Python wrappers. All functions accept:
 
-- `base_url`: optional API origin, defaulting to `https://api.bgproutes.io`.
-- `api_key`: optional API key. If omitted, `BGP_API_KEY` is read from the environment.
+- `base_url` selects the Data API origin. The default comes from `BGP_API_BASE_URL` or `https://api.bgproutes.io`. The client appends `/v1`.
+- `api_key` supplies an explicit API key. If omitted or set to `None`, the client uses `BGP_API_KEY` when set, then a saved [OAuth login](oauth.md) for the current issuer and API origin. A rejected credential never triggers a switch to another identity.
 - `details`: default `False`. If `False`, functions return the API `data` field only. If `True`, functions return the full API envelope with `seconds`, `bytes`, optional `info`, and `data`.
 
 Filters documented as list/string accept either a list or a comma-separated string. This includes `rov_status_filter` and `aspa_status_filter` on `rib`, `updates`, and `count`. Use a single feed name such as `"bmp_adj_in_pre"` for `bmp_feed_type`. Prefix filters accept `[("<<", "203.0.113.0/24")]` or `"<<:203.0.113.0/24"`.
 
 Pass `details`, `base_url`, and `api_key` by keyword. Pass `vrf_names` by keyword as well.
+
+## Local OAuth session
+
+On a Data API deployment with OAuth support, use `bgproutes login` once before
+running a script. The Python equivalents are `pybgproutesapi.login()`,
+`pybgproutesapi.status()` and `pybgproutesapi.logout()`. Queries never open a
+browser automatically. Catch `pybgproutesapi.OAuthError` for OAuth failures.
+See [OAuth sign-in](oauth.md) for browser options, refresh and revocation.
 
 ## `vantage_points(...)`
 

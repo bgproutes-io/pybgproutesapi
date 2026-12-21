@@ -1,10 +1,14 @@
 # Public API Client Examples
 
+Set `BGP_API_KEY` or [sign in with OAuth](oauth.md) on a supported Data API
+deployment. These examples use the same credentials for GET and POST requests.
+Leave both overrides as `None` to use the configured origin and credentials.
+
 ```python
 from pybgproutesapi import count, rib, routers, topology, updates, vantage_points
 
-BASE_URL = "https://api.bgproutes.io"
-API_KEY = None  # or set BGP_API_KEY in the environment
+BASE_URL = None
+API_KEY = None
 ```
 
 ## Find BMP Vantage Points
