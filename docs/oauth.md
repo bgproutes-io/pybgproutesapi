@@ -109,6 +109,38 @@ For a laptop, forward the API port first if it only listens on a remote
 server's loopback interface. Keep the browser and Python on the laptop.
 Use the same origin that the issuer has configured for the Data API.
 
+## Sign in over SSH
+
+If you see `No supported OS keyring`, the client stopped before contacting the
+issuer. The Python `keyring` package needs a working credential service. The
+simplest option is to run Python and the browser on your laptop and forward
+the Data API port if necessary.
+
+If Python runs on a remote Linux host, keep the browser on your laptop and
+forward the callback to the remote CLI. Start the SSH session on the laptop.
+
+```bash
+ssh -L 127.0.0.1:18765:127.0.0.1:18765 user@host
+```
+
+On the server, activate your virtual environment and configure the issuer and
+Data API origin. If you have no desktop keyring, follow the
+[headless Linux instructions for Secret Service](https://keyring.readthedocs.io/en/latest/#using-keyring-on-headless-linux-systems)
+to start a D-Bus session and unlock GNOME Keyring. Keep the following commands
+and your Python scripts in that same session.
+
+```bash
+unset BGP_API_KEY
+bgproutes status
+bgproutes login --no-browser --port 18765
+```
+
+Open the printed URL on the laptop while the command is waiting. The tunnel
+carries the browser redirect to the server's loopback listener. The
+`--no-browser` option only changes how the URL opens. It still requires a
+keyring. Run `bgproutes logout` before closing a temporary keyring session.
+Discarding the local tokens alone leaves the remote grant active.
+
 ## Server contract
 
 - The client reads `/.well-known/oauth-authorization-server` from the issuer.
