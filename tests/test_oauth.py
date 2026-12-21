@@ -90,9 +90,15 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/register":
             self.server.registration = json.loads(body)
             self.reply({"client_id": "native", "token_endpoint_auth_method": "none"}, 201)
+        elif self.path == "/device-authorization":
+            self.server.device_form = dict(parse_qsl(body.decode()))
+            self.reply(self.server.challenge)
         elif self.path == "/token":
             form = dict(parse_qsl(body.decode()))
             self.server.tokens.append(form)
+            if self.server.poll_errors:
+                self.reply({"error": self.server.poll_errors.pop(0)}, 400)
+                return
             if self.server.token_error:
                 self.reply({"error": self.server.token_error}, 400)
                 return
@@ -157,12 +163,21 @@ class OAuthTests(unittest.TestCase):
         self.data.calls, self.data.statuses = [], []
         self.issuer.tokens, self.issuer.callback, self.issuer.token_fields = [], {}, {}
         self.issuer.token_error = None
+        self.issuer.poll_errors = []
+        self.issuer.challenge = {
+            "user_code": "ABCD-2345",
+            "device_code": "x" * 43,
+            "interval": 1,
+            "expires_in": 600,
+            "verification_uri": self.issuer.origin + "/device",
+        }
         self.issuer.revoke_status = 200
         origin = self.issuer.origin
         self.issuer.metadata = {
             "issuer": origin,
             "code_challenge_methods_supported": ["S256"],
             "authorization_endpoint": origin + "/authorize",
+            "device_authorization_endpoint": origin + "/device-authorization",
             "registration_endpoint": origin + "/register",
             "token_endpoint": origin + "/token",
             "revocation_endpoint": origin + "/revoke",
@@ -195,6 +210,75 @@ class OAuthTests(unittest.TestCase):
         for secret in ("access-1", "refresh-1", "one-time-code"):
             self.assertNotIn(secret, output.getvalue())
         return output.getvalue()
+
+    def test_device_login_polling_and_refresh(self):
+        self.issuer.poll_errors = ["authorization_pending", "slow_down", "authorization_pending"]
+        with (
+            patch.object(oauth, "CallbackServer", side_effect=AssertionError),
+            patch("webbrowser.open", side_effect=AssertionError),
+            patch.object(oauth.time, "sleep") as sleep,
+        ):
+            output = self.command("login", "--device")
+        self.assertEqual([args[0][0] for args in sleep.call_args_list], [1, 1, 6, 6])
+        self.assertIn(self.issuer.origin + "/device", output)
+        self.assertIn("ABCD-2345", output)
+        self.assertNotIn("x" * 43, output)
+        self.assertEqual(
+            self.issuer.device_form,
+            {"resource": self.data.origin, "scope": "bgp:read", "client_id": "pybgproutesapi"},
+        )
+        self.assertEqual(
+            self.issuer.tokens[-1],
+            {
+                "client_id": "pybgproutesapi",
+                "grant_type": oauth.DEVICE_GRANT,
+                "device_code": "x" * 43,
+                "resource": self.data.origin,
+            },
+        )
+        old = oauth._Client().store.load()
+        self.data.statuses = [401, 200]
+        api.vantage_points()
+        self.assertEqual(self.issuer.tokens[-1]["grant_type"], "refresh_token")
+        self.assertEqual(old.login_id, oauth._Client().store.load().login_id)
+        with patch.object(oauth.time, "sleep"):
+            self.command("login", "--device")
+        with self.assertRaisesRegex(api.OAuthError, "active login changed"):
+            oauth._Client().credentials(rejected=old)
+        self.command("logout")
+        self.assertFalse(self.keyring.items)
+
+    def test_device_rejects_bad_metadata_and_verification_uri(self):
+        with patch.object(oauth.time, "sleep", side_effect=AssertionError):
+            for url in ("https://other.invalid/device", self.issuer.origin + "/device?code=evil"):
+                self.issuer.challenge["verification_uri"] = url
+                with self.assertRaisesRegex(api.OAuthError, "Invalid device"):
+                    api.login(device=True)
+            self.issuer.metadata.pop("device_authorization_endpoint")
+            with self.assertRaisesRegex(api.OAuthError, "does not support"):
+                api.login(device=True)
+        self.assertFalse(self.issuer.tokens)
+
+    def test_device_denial_expiry_and_backoff(self):
+        with redirect_stdout(io.StringIO()), patch.object(oauth.time, "sleep") as sleep:
+            for error, message in (("access_denied", "denied"), ("expired_token", "expired")):
+                self.issuer.poll_errors = [error]
+                with self.assertRaisesRegex(api.OAuthError, message):
+                    api.login(device=True)
+            self.assertFalse(self.keyring.items)
+            with self.assertRaisesRegex(api.OAuthError, "expired"):
+                api.login(device=True, timeout=0)
+            sleep.reset_mock()
+            with (
+                patch.object(
+                    oauth._Client,
+                    "exchange",
+                    side_effect=[oauth._PollAgain("timeout"), api.OAuthError("denied")],
+                ),
+                self.assertRaisesRegex(api.OAuthError, "denied"),
+            ):
+                api.login(device=True)
+            self.assertEqual([entry.args[0] for entry in sleep.call_args_list], [1, 2])
 
     def test_browser_signin_pkce_and_cli_logout(self):
         self.assertIn("Signed out", self.command("status"))

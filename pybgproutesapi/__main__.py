@@ -14,7 +14,11 @@ def main():
     )
     commands = parser.add_subparsers(dest="command", required=True)
     login = commands.add_parser("login", help="Sign in and select a historical API key")
-    login.add_argument(
+    mode = login.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--device", action="store_true", help="Sign in on a separate device without a callback port"
+    )
+    mode.add_argument(
         "--no-browser", action="store_true", help="Print the login URL instead of opening it"
     )
     login.add_argument(
@@ -27,7 +31,9 @@ def main():
         if args.command == "login":
             if not 0 <= args.port <= 65535:
                 parser.error("--port must be between 0 and 65535")
-            oauth.login(open_browser=not args.no_browser, port=args.port)
+            if args.device and args.port:
+                parser.error("--device does not use a callback port")
+            oauth.login(open_browser=not args.no_browser, port=args.port, device=args.device)
             print("Signed in to", oauth.api_url())
         elif args.command == "logout":
             oauth.logout()

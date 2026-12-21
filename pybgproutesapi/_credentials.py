@@ -17,6 +17,8 @@ class Credentials:
     access_token: str = field(repr=False)
     refresh_token: str | None = field(repr=False)
     expires_at: int
+    # Device logins share a public client ID. Distinguish account switches from refreshes.
+    login_id: str | None = field(default=None, repr=False)
 
     def __post_init__(self):
         if not (
@@ -29,6 +31,7 @@ class Credentials:
                 or (isinstance(self.refresh_token, str) and self.refresh_token)
             )
             and type(self.expires_at) is int
+            and (self.login_id is None or isinstance(self.login_id, str))
         ):
             raise OAuthError("Invalid OAuth credentials. Run 'bgproutes login' again.")
 

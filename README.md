@@ -14,12 +14,29 @@ python -m pip install .
 
 ## Sign in
 
-Choose one method. Both work with the same Python scripts.
+Choose one method. All work with the same Python scripts.
+
+### OAuth on a remote server
+
+On a deployment that supports Data API device login, run the following in a
+shell with an unlocked credential store.
+
+```bash
+unset BGP_API_KEY
+bgproutes login --device
+bgproutes status
+```
+
+Open the printed URL on a phone or laptop and enter the code from your
+terminal. Sign in, select your historical API key and approve. The terminal
+waits for approval without opening a browser or listening on a port. Use
+`bgproutes logout` to revoke the connection. See the [OAuth guide](docs/oauth.md)
+for test settings and headless Linux setup.
 
 ### OAuth on a personal computer
 
-This requires a deployment that issues and accepts **Data API** access tokens.
-The existing MCP-only issuer cannot authorize Python Data API calls yet.
+This requires a deployment that supports Data API authorization codes with
+PKCE. For the device-enabled test deployment use `bgproutes login --device`.
 
 ```bash
 bgproutes login

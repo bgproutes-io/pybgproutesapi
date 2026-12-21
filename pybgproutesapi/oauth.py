@@ -1,4 +1,4 @@
-"""Browser login for the Data API using a public OAuth client and S256 PKCE."""
+"""Data API login using browser PKCE or the OAuth device authorization grant."""
 
 import base64
 import hashlib
@@ -16,6 +16,8 @@ from .constants import BASE_URL, OAUTH_ISSUER
 from .utils.errors import OAuthError
 
 SCOPE = "bgp:read"
+DEVICE_CLIENT = "pybgproutesapi"
+DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 
 
 def api_url(base_url=None):
@@ -40,6 +42,10 @@ class _InvalidGrant(OAuthError):
     pass
 
 
+class _PollAgain(OAuthError):
+    """Only the device token exchange may retry these conditions."""
+
+
 def _request(url, *, data=None, payload=None, revoke=False):
     """Do not forward credentials on redirects or include response bodies in errors."""
     try:
@@ -56,11 +62,23 @@ def _request(url, *, data=None, payload=None, revoke=False):
             if revoke and response.status_code in (200, 204):
                 return
             result = response.json()
+    except requests.Timeout:
+        if data and data.get("grant_type") == DEVICE_GRANT:
+            raise _PollAgain("timeout") from None
+        raise OAuthError("The OAuth service timed out.") from None
     except (requests.RequestException, ValueError):
         raise OAuthError("Could not reach the OAuth service or read its response.") from None
     if not isinstance(result, dict):
         raise OAuthError("Invalid OAuth response.")
     if response.status_code not in (200, 201) or "error" in result:
+        if data and data.get("grant_type") == DEVICE_GRANT and response.status_code == 400:
+            error = result.get("error")
+            if error in ("authorization_pending", "slow_down"):
+                raise _PollAgain(error)
+            if error == "access_denied":
+                raise OAuthError("Device authorization was denied.")
+            if error == "expired_token":
+                raise OAuthError("Device code expired. Run 'bgproutes login --device' again.")
         if result.get("error") == "invalid_grant":
             raise _InvalidGrant(
                 "The authorization has expired or was revoked. Run 'bgproutes login'."
@@ -77,16 +95,18 @@ class _Client:
         self.resource = _origin(api_url(base_url))
         self.store = CredentialStore(self.issuer, self.resource)
 
-    def discover(self):
+    def discover(self, *, device=False):
         metadata = _request(self.issuer + "/.well-known/oauth-authorization-server")
         if metadata.get("issuer") != self.issuer:
             raise OAuthError("The OAuth discovery issuer did not match the configured issuer.")
-        for name in (
-            "authorization_endpoint",
-            "registration_endpoint",
-            "token_endpoint",
-            "revocation_endpoint",
-        ):
+        endpoints = ["token_endpoint", "revocation_endpoint"]
+        if device:
+            if not metadata.get("device_authorization_endpoint"):
+                raise OAuthError("This issuer does not support device login.")
+            endpoints.append("device_authorization_endpoint")
+        else:
+            endpoints.extend(["authorization_endpoint", "registration_endpoint"])
+        for name in endpoints:
             endpoint = metadata.get(name)
             if (
                 not isinstance(endpoint, str)
@@ -96,7 +116,7 @@ class _Client:
                 raise OAuthError(f"Missing or untrusted {name} in OAuth discovery.")
         return metadata
 
-    def exchange(self, endpoint, client_id, **grant):
+    def exchange(self, endpoint, client_id, *, login_id=None, **grant):
         started = int(time.time())
         result = _request(
             endpoint, data={"client_id": client_id, "resource": self.resource, **grant}
@@ -117,6 +137,7 @@ class _Client:
             access_token=result.get("access_token"),
             refresh_token=result.get("refresh_token", grant.get("refresh_token")),
             expires_at=started + lifetime,
+            login_id=login_id,
         )
 
     def credentials(self, rejected: Credentials | None = None) -> Credentials:
@@ -126,17 +147,21 @@ class _Client:
             saved = self.store.load()
             if saved is None:
                 raise OAuthError("No Data API login. Run 'bgproutes login' or set BGP_API_KEY.")
-            if rejected and saved.client_id != rejected.client_id:
+            if rejected and (saved.client_id, saved.login_id) != (
+                rejected.client_id,
+                rejected.login_id,
+            ):
                 raise OAuthError("The active login changed during this request. Retry explicitly.")
             if not saved.expiring and (not rejected or saved.access_token != rejected.access_token):
                 return saved
             if not saved.refresh_token:
                 raise OAuthError("Session expired. Run 'bgproutes login' again.")
-            endpoint = self.discover()["token_endpoint"]
+            endpoint = self.discover(device=saved.client_id == DEVICE_CLIENT)["token_endpoint"]
             try:
                 new = self.exchange(
                     endpoint,
                     saved.client_id,
+                    login_id=saved.login_id,
                     grant_type="refresh_token",
                     refresh_token=saved.refresh_token,
                 )
@@ -147,13 +172,79 @@ class _Client:
             return new
 
 
-def login(*, open_browser=True, port=0, timeout=300):
+def _device_login(client, metadata, timeout):
+    started = time.monotonic()
+    challenge = _request(
+        metadata["device_authorization_endpoint"],
+        data={"client_id": DEVICE_CLIENT, "scope": SCOPE, "resource": client.resource},
+    )
+    url = challenge.get("verification_uri")
+    code = challenge.get("user_code")
+    device = challenge.get("device_code")
+    lifetime = challenge.get("expires_in")
+    interval = challenge.get("interval", 5)
+    if (
+        url != client.issuer + "/device"
+        or not isinstance(code, str)
+        or not re.fullmatch(r"[A-Z2-9]{4}-[A-Z2-9]{4}", code)
+        or not isinstance(device, str)
+        or not re.fullmatch(r"[A-Za-z0-9_-]{43}", device)
+        or type(lifetime) is not int
+        or not 1 <= lifetime <= 3600
+        or type(interval) is not int
+        or not 1 <= interval <= lifetime
+    ):
+        raise OAuthError("Invalid device authorization response.")
+    deadline = started + (min(timeout, lifetime) if timeout is not None else lifetime)
+    print(
+        f"Open {url} on your phone or computer.\n\n"
+        f"Enter the code  {code}  and choose your historical API key.\n"
+        "Keep this code private. Waiting for approval…",
+        flush=True,
+    )
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        time.sleep(min(interval, remaining))
+        if time.monotonic() >= deadline:
+            break
+        try:
+            return client.exchange(
+                metadata["token_endpoint"],
+                DEVICE_CLIENT,
+                login_id=secrets.token_urlsafe(16),
+                grant_type=DEVICE_GRANT,
+                device_code=device,
+            )
+        except _PollAgain as retry:
+            if str(retry) == "slow_down":
+                interval += 5
+            elif str(retry) == "timeout":
+                interval *= 2
+    raise OAuthError("Device code expired. Run 'bgproutes login --device' again.")
+
+
+def login(*, open_browser=True, port=0, timeout=None, device=False):
     """Sign in once on this computer and store the selected Data API authorization."""
     client = _Client()
     # Check keyring availability before asking the user for consent.
     with client.store.locked():
         client.store.check_available()
-    metadata = client.discover()
+    if device and port:
+        raise OAuthError("Device login does not use a callback port.")
+    metadata = client.discover(device=device)
+    if device:
+        credentials = _device_login(client, metadata, timeout)
+    else:
+        credentials = _browser_login(
+            client, metadata, open_browser, port, 300 if timeout is None else timeout
+        )
+    with client.store.locked():
+        client.store.save(credentials)
+
+
+def _browser_login(client, metadata, open_browser, port, timeout):
     methods = metadata.get("code_challenge_methods_supported")
     if not isinstance(methods, list) or "S256" not in methods:
         raise OAuthError("The authorization server must support S256 PKCE.")
@@ -198,7 +289,7 @@ def login(*, open_browser=True, port=0, timeout=300):
             open_browser=open_browser,
             timeout=timeout,
         )
-    credentials = client.exchange(
+    return client.exchange(
         metadata["token_endpoint"],
         client_id,
         grant_type="authorization_code",
@@ -206,8 +297,6 @@ def login(*, open_browser=True, port=0, timeout=300):
         code_verifier=verifier,
         redirect_uri=callback.redirect_uri,
     )
-    with client.store.locked():
-        client.store.save(credentials)
 
 
 def status():
@@ -230,7 +319,9 @@ def logout():
         if saved is None:
             return
         try:
-            endpoint = client.discover()["revocation_endpoint"]
+            endpoint = client.discover(device=saved.client_id == DEVICE_CLIENT)[
+                "revocation_endpoint"
+            ]
             _request(
                 endpoint,
                 data={
