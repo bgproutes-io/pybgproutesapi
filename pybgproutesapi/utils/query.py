@@ -1,11 +1,10 @@
-import os
 from typing import Any
 
 import requests
+from bgproutes_oauth import get_session
 
-from .. import oauth
 from ..constants import API_VERSION
-from .errors import BGPAPIError, OAuthError, handle_error_response
+from .errors import BGPAPIError, handle_error_response
 
 
 def _csv(val: list[Any] | str | None) -> str | None:
@@ -18,35 +17,8 @@ def _csv(val: list[Any] | str | None) -> str | None:
 
 
 def _request(method, path, details, base_url, api_key, **kwargs):
-    key = api_key if api_key is not None else os.getenv("BGP_API_KEY")
-    if api_key == "":
-        raise OSError("An explicit API key must not be empty.")
-    origin = oauth.api_url(base_url, api_key=bool(key))
-    url = f"{origin}/{API_VERSION}{path}"
-
-    # Never follow a redirect with credentials. In particular, requests does
-    # not automatically strip custom x-api-key headers on a change of host.
-    with requests.Session() as session:
-        if key:
-            session.headers["x-api-key"] = key
-        else:
-            client = oauth._Client(origin)
-            credentials = client.credentials()
-            session.trust_env = False  # Never replace Bearer with .netrc auth.
-            session.headers["Authorization"] = f"Bearer {credentials.access_token}"
-
-        response = session.request(method, url, allow_redirects=False, timeout=300, **kwargs)
-        if not key and response.status_code == 401:
-            credentials = client.credentials(rejected=credentials)
-            session.headers["Authorization"] = f"Bearer {credentials.access_token}"
-            response = session.request(method, url, allow_redirects=False, timeout=300, **kwargs)
-
-    if 300 <= response.status_code < 400:
-        raise BGPAPIError("The Data API returned a redirect. Check the configured base URL.")
-    if not key and response.status_code in (401, 403):
-        raise OAuthError(
-            "Data API access denied. Check your selected key and run 'bgproutes login'."
-        )
+    with get_session("data", base_url=base_url, api_key=api_key) as session:
+        response = session.request(method, f"/{API_VERSION}{path}", **kwargs)
     try:
         content = response.json()
     except ValueError:
