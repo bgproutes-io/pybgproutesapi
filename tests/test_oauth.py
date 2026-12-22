@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-import bgproutes_oauth as auth
+import bgproutes_auth as auth
 import pybgproutesapi as api
 import requests
 from pybgproutesapi.utils.errors import BGPAPIError, InvalidAPIKeyError, RateLimitError
@@ -27,7 +27,7 @@ class DataClientTests(unittest.TestCase):
                 BGP_API_KEY="",
             ),
             patch("platformdirs.user_cache_dir", return_value=cache.name),
-            patch("bgproutes_oauth._credentials._native_keyring"),
+            patch("bgproutes_auth._credentials._native_keyring"),
             patch.object(requests.Session, "send", side_effect=self.respond),
         ):
             context.start()
@@ -89,7 +89,7 @@ class DataClientTests(unittest.TestCase):
 
     def test_data_key_precedence_and_custom_origin(self):
         os.environ["BGP_API_KEY"] = "environment-key"
-        with patch("bgproutes_oauth._credentials._native_keyring", side_effect=AssertionError):
+        with patch("bgproutes_auth._credentials._native_keyring", side_effect=AssertionError):
             api.routers(api_key="explicit-key", base_url="https://custom.example.org")
             post("/updates", {"flag": True})
             with self.assertRaises(OSError):

@@ -1,7 +1,7 @@
 from typing import Any
 
 import requests
-from bgproutes_oauth import get_session
+from bgproutes_auth import get_session
 
 from ..constants import API_VERSION
 from .errors import BGPAPIError, handle_error_response

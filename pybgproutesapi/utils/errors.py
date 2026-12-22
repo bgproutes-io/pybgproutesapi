@@ -1,4 +1,4 @@
-from bgproutes_oauth import BGPAPIError, OAuthError
+from bgproutes_auth import BGPAPIError, OAuthError
 
 __all__ = [
     "BGPAPIError",
