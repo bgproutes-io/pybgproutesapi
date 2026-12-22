@@ -58,11 +58,7 @@ class DataClientTests(unittest.TestCase):
         response._content_consumed = True
         return response
 
-    def test_existing_login_is_shared_with_all_wrappers(self):
-        self.assertIs(api.login, auth.login)
-        self.assertIs(api.logout, auth.logout)
-        self.assertIs(api.OAuthError, auth.OAuthError)
-        self.assertEqual(api.status(), "Signed in")
+    def exercise_all_wrappers(self):
         response = api.vantage_points(vp_asns=[16276], details=True)
         self.assertEqual(response["bytes"], 42)
         self.assertEqual(parse_qs(self.calls[0][1].query)["vp_asns"], ["16276"])
@@ -82,10 +78,32 @@ class DataClientTests(unittest.TestCase):
             ],
         )
         self.assertEqual(self.calls[-1][0], "POST")
+
+    def test_existing_login_is_shared_with_all_wrappers(self):
+        self.assertIs(api.login, auth.login)
+        self.assertIs(api.logout, auth.logout)
+        self.assertIs(api.OAuthError, auth.OAuthError)
+        self.assertEqual(api.status(), "Signed in")
+        self.exercise_all_wrappers()
         for _, url, headers in self.calls:
             self.assertEqual(url.hostname, "data.example.org")
             self.assertEqual(headers["Authorization"], "Bearer saved-access")
             self.assertNotIn("x-api-key", headers)
+
+    def test_exported_api_key_works_for_all_wrappers_without_oauth(self):
+        os.environ["BGP_API_KEY"] = "environment-key"
+        del os.environ["BGP_API_BASE_URL"]
+        del os.environ["BGP_OAUTH_ISSUER"]
+        with patch("bgproutes_auth._credentials._native_keyring", side_effect=AssertionError):
+            self.exercise_all_wrappers()
+            self.status = 403
+            with self.assertRaises(InvalidAPIKeyError):
+                api.routers()
+        self.assertEqual(len(self.calls), 7)
+        for _, url, headers in self.calls:
+            self.assertEqual(url.netloc, "api.bgproutes.io")
+            self.assertEqual(headers["x-api-key"], "environment-key")
+            self.assertNotIn("Authorization", headers)
 
     def test_data_key_precedence_and_custom_origin(self):
         os.environ["BGP_API_KEY"] = "environment-key"

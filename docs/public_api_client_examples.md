@@ -1,7 +1,7 @@
 # Public API Client Examples
 
-Set `BGP_API_KEY` or [sign in with OAuth](oauth.md) on a supported Data API
-deployment. These examples use the same credentials for GET and POST requests.
+Set [`BGP_API_KEY`](../README.md#api-key) or [sign in with OAuth](../README.md#oauth).
+These examples use the same credentials for GET and POST requests.
 Leave both overrides as `None` to use the configured origin and credentials.
 
 ```python

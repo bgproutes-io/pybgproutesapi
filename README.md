@@ -11,51 +11,105 @@ Install the published client from PyPI using Python 3.10 or later.
 python -m pip install pybgproutesapi
 ```
 
-The PyPI release (0.1.5) uses an [API key](#api-key). To try OAuth,
-[install the OAuth branch from source](docs/oauth.md#install-the-oauth-branch).
+The PyPI release (0.1.5) supports [API keys](#api-key). To try [OAuth](#oauth),
+use the `oauth` branch. Until `bgproutes-auth` is published, [install it from
+source](https://github.com/bgproutes-io/auth#install) in the same environment.
+Then run `python -m pip install .` from the root of the `pybgproutesapi` checkout.
 
-## Sign in
+## Authentication
 
-### OAuth on a desktop or remote server
+Choose either **an API key** or **OAuth**. Both work with the same
+[Python code](#quickstart). The client checks the `api_key=` argument first,
+then `BGP_API_KEY`, then your saved OAuth login. A rejected key never causes
+the client to switch to another credential.
 
-After installing the OAuth branch, run these commands on the machine
-where your Python script will run.
+### API key
+
+Existing scripts that use `BGP_API_KEY` keep working without an OAuth login
+or an OS keyring. Create a historical key in
+[Your API keys](https://personal.bgproutes.io) and export it in the shell
+where you run your script.
 
 ```bash
+export BGP_API_KEY="your-api-key"
+```
+
+In Bash, you can also enter the key privately to keep it out of shell history.
+
+```bash
+read -rs -p "Data API key: " BGP_API_KEY
+echo
+export BGP_API_KEY
+```
+
+### OAuth
+
+Sign in on the machine that runs your Python script. You select a historical
+API key in the personal dashboard. The client stores OAuth tokens in the OS
+keyring and refreshes them automatically. Your script never needs the original key.
+
+The default issuer is `https://oauth.bgproutes.io` and the default Data API is
+`https://api.bgproutes.io`. **For the test deployment only**, set both URLs
+before signing in and keep them set for queries, status and logout.
+
+```bash
+export BGP_OAUTH_ISSUER=https://test.bgproutes.io
+export BGP_API_BASE_URL=https://test.bgproutes.io:10506
+```
+
+To use OAuth, omit `api_key=` from your calls and clear any API key override
+in the current shell.
+
+```bash
+unset BGP_API_KEY
 bgproutes login
 bgproutes status -v
 ```
 
-The CLI prints a link and code and opens your browser on a desktop. Over SSH,
-open the link on your laptop or phone. Verify the code, sign in and approve
-a historical API key. Keep the terminal open until sign-in finishes.
-`bgproutes login --device` and `bgproutes login --no-browser` skip automatic
-browser launch. Use `bgproutes logout` to revoke the login.
+On a desktop, the browser opens automatically. Over SSH, open the printed
+link on a laptop or phone. Confirm that the code matches your terminal,
+sign in and approve the selected key. Keep the terminal open until sign-in
+finishes. Device login needs no SSH tunnel or callback port.
 
-The client saves tokens in your OS keyring and refreshes them automatically.
-On headless Linux, it can use the kernel keyring across SSH sessions
-without a desktop or a helper shell. The Data API defaults to
-`https://api.bgproutes.io`. To use another deployment, set `BGP_API_BASE_URL`
-before login and keep it set for your script. The issuer must support device
-login for that API. See the [OAuth guide](docs/oauth.md) for deployment
-settings and credential storage.
+| Command | What it does |
+| --- | --- |
+| `bgproutes login --device` or `bgproutes login --no-browser` | Prints the link and code without opening a browser. |
+| `bgproutes status` | Shows the local login state and selected key excerpt. |
+| `bgproutes status -v` | Adds the account email, hourly key limits, issuer, authorized APIs and expiration times. |
+| `bgproutes status --refresh` | Renews tokens and retrieves current account and key details. |
+| `bgproutes logout` | Clears the local login and requests revocation for all services in that grant. |
 
-### API key
+`status` and `status -v` work offline. To select a different
+key, run `bgproutes login` again. You can use `python -m pybgproutesapi` in
+place of `bgproutes`.
 
-For existing deployments, CI and machines without an OS keyring, create a
-historical key in [Your API keys](https://personal.bgproutes.io) and supply
-it through `BGP_API_KEY`. For example, in Bash you can enter it without
-recording the value in your shell history.
+<details>
+<summary>OAuth configuration and other login options</summary>
 
-```bash
-read -rs -p "Data API key: " BGP_API_KEY
-export BGP_API_KEY
-```
+The issuer must authorize the exact Data API origin, including its port.
+Omit `/v1` from `BGP_API_BASE_URL` because the client adds it. A different
+origin needs its own login. Environment variables override the
+[installation profile](https://github.com/bgproutes-io/auth#configuration)
+in `etc/bgproutes_auth/oauth.json` under the Python environment.
 
-An explicit `api_key=` argument takes precedence over `BGP_API_KEY`, followed
-by the saved OAuth login. Run `unset BGP_API_KEY` to use OAuth in that shell.
+On headless Linux the client can use your kernel keyring across SSH
+sessions. Sign in again after a reboot or keyring expiry. See
+[credential storage](https://github.com/bgproutes-io/auth#credentials-and-service-authorization)
+for supported keyrings.
+
+For issuers that support Data API authorization codes with a local callback,
+use `bgproutes login --pkce` or `pybgproutesapi.login(device=False)`. The
+`--port` option also selects this flow. The test Data API uses device login.
+
+For AS Explorer and Events, use `bgproutes_auth.get_session("as-explorer")`
+or `bgproutes_auth.get_session("events")` if you approved those services.
+
+</details>
 
 ## Quickstart
+
+After setting `BGP_API_KEY` or signing in with OAuth, list the vantage
+points for AS16276 with the same Python code.
 
 ```python
 from pybgproutesapi import vantage_points
@@ -63,6 +117,32 @@ from pybgproutesapi import vantage_points
 for vp in vantage_points(vp_asns=[16276]):
     print(vp.peering_protocol, vp.unique_id, vp.ip, vp.asn)
 ```
+
+### Optional OAuth login in Python
+
+`pybgproutesapi.login()` follows the same desktop and SSH behavior as the
+CLI. Use `pybgproutesapi.login(open_browser=False)` or
+`pybgproutesapi.login(device=True)` for a manual prompt,
+`pybgproutesapi.status()` to check your login and `pybgproutesapi.logout()`
+to sign out.
+
+Queries normally raise `pybgproutesapi.OAuthError` when credentials are
+missing. To let a local application pause for approval before its first
+request, wrap the query in `auto_login()`.
+
+```python
+from bgproutes_auth import auto_login
+from pybgproutesapi import vantage_points
+
+with auto_login():
+    points = vantage_points(vp_asns=[16276])
+```
+
+The client reuses a valid login. If approval is needed, it prints a link and
+code. Open the link and keep Python running until approval completes. A rejected
+API request never starts a new login. Applications can supply
+[`auto_login(on_prompt=show_login)`](https://github.com/bgproutes-io/auth#sign-in-during-a-local-query)
+to display the prompt privately.
 
 ## Batch updates and RIB snapshots
 
@@ -154,11 +234,14 @@ There is only one exception for the `topology` (see documentation for further de
 
 # 🚦 Rate Limiting
 
-Each API key is subject to usage limits to ensure fair access for all users:
-- **Maximum requests per hour:** 1000
-- **Maximum total server execution time per hour:** 5 minute
-- **Maximum data volume downloaded per hour:** 100MB
-- **Maximum number of concurrent query**: 1 (only one request can be processed at a time per API key)
+Both authentication methods count toward the same limits for the selected key.
+Check [Your API keys](https://personal.bgproutes.io) for your limits, or run
+`bgproutes status -v` for the key selected through OAuth. The default limits are
+
+- 1,000 requests per hour
+- 5 minutes of server execution time per hour
+- 100 MB of data transferred per hour
+- One concurrent query per key
 
 Requests exceeding these limits will be rejected with status code `429 Too Many Requests`.
 
