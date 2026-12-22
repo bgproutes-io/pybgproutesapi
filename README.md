@@ -5,16 +5,11 @@ It provides convenient functions to query BGP vantage points, updates, and RIB s
 
 ## Installation
 
-Install the published client from PyPI using Python 3.10 or later.
+Install the client from PyPI using Python 3.10 or later.
 
 ```bash
 python -m pip install pybgproutesapi
 ```
-
-The PyPI release (0.1.5) supports [API keys](#api-key). To try [OAuth](#oauth),
-use the `oauth` branch. Until `bgproutes-auth` is published, [install it from
-source](https://github.com/bgproutes-io/auth#install) in the same environment.
-Then run `python -m pip install .` from the root of the `pybgproutesapi` checkout.
 
 ## Authentication
 
@@ -48,15 +43,6 @@ Sign in on the machine that runs your Python script. You select a historical
 API key in the personal dashboard. The client stores OAuth tokens in the OS
 keyring and refreshes them automatically. Your script never needs the original key.
 
-The default issuer is `https://oauth.bgproutes.io` and the default Data API is
-`https://api.bgproutes.io`. **For the test deployment only**, set both URLs
-before signing in and keep them set for queries, status and logout.
-
-```bash
-export BGP_OAUTH_ISSUER=https://test.bgproutes.io
-export BGP_API_BASE_URL=https://test.bgproutes.io:10506
-```
-
 To use OAuth, omit `api_key=` from your calls and clear any API key override
 in the current shell.
 
@@ -83,29 +69,6 @@ finishes. Device login needs no SSH tunnel or callback port.
 key, run `bgproutes login` again. You can use `python -m pybgproutesapi` in
 place of `bgproutes`.
 
-<details>
-<summary>OAuth configuration and other login options</summary>
-
-The issuer must authorize the exact Data API origin, including its port.
-Omit `/v1` from `BGP_API_BASE_URL` because the client adds it. A different
-origin needs its own login. Environment variables override the
-[installation profile](https://github.com/bgproutes-io/auth#configuration)
-in `etc/bgproutes_auth/oauth.json` under the Python environment.
-
-On headless Linux the client can use your kernel keyring across SSH
-sessions. Sign in again after a reboot or keyring expiry. See
-[credential storage](https://github.com/bgproutes-io/auth#credentials-and-service-authorization)
-for supported keyrings.
-
-For issuers that support Data API authorization codes with a local callback,
-use `bgproutes login --pkce` or `pybgproutesapi.login(device=False)`. The
-`--port` option also selects this flow. The test Data API uses device login.
-
-For AS Explorer and Events, use `bgproutes_auth.get_session("as-explorer")`
-or `bgproutes_auth.get_session("events")` if you approved those services.
-
-</details>
-
 ## Quickstart
 
 After setting `BGP_API_KEY` or signing in with OAuth, list the vantage
@@ -120,15 +83,9 @@ for vp in vantage_points(vp_asns=[16276]):
 
 ### Optional OAuth login in Python
 
-`pybgproutesapi.login()` follows the same desktop and SSH behavior as the
-CLI. Use `pybgproutesapi.login(open_browser=False)` or
-`pybgproutesapi.login(device=True)` for a manual prompt,
-`pybgproutesapi.status()` to check your login and `pybgproutesapi.logout()`
-to sign out.
-
-Queries normally raise `pybgproutesapi.OAuthError` when credentials are
-missing. To let a local application pause for approval before its first
-request, wrap the query in `auto_login()`.
+Run [this example](examples/auto_login.py) with `python examples/auto_login.py`
+to list vantage points for AS16276 without signing in from the CLI first.
+Leave `BGP_API_KEY` unset so the client uses OAuth.
 
 ```python
 from bgproutes_auth import auto_login
@@ -136,13 +93,21 @@ from pybgproutesapi import vantage_points
 
 with auto_login():
     points = vantage_points(vp_asns=[16276])
+
+print(f"Vantage points for AS16276: {len(points)}")
+for vp in points:
+    print(vp.peering_protocol, vp.unique_id, vp.ip, vp.asn)
 ```
 
-The client reuses a valid login. If approval is needed, it prints a link and
-code. Open the link and keep Python running until approval completes. A rejected
-API request never starts a new login. Applications can supply
-[`auto_login(on_prompt=show_login)`](https://github.com/bgproutes-io/auth#sign-in-during-a-local-query)
-to display the prompt privately.
+If you already have a valid login, the query runs immediately. Otherwise,
+`auto_login()` prints a link and a code. Open the link, confirm the code
+and approve access. The script then runs the query and prints the results.
+
+`pybgproutesapi.login()` follows the same desktop and SSH behavior as the
+CLI. Use `pybgproutesapi.login(open_browser=False)` or
+`pybgproutesapi.login(device=True)` for a manual prompt,
+`pybgproutesapi.status()` to check your login and `pybgproutesapi.logout()`
+to sign out.
 
 ## Batch updates and RIB snapshots
 
@@ -232,54 +197,78 @@ YYYY-MM-DDTHH:MM:SS
 For example: `2025-05-10T12:10:05`
 There is only one exception for the `topology` (see documentation for further details).
 
-# 🚦 Rate Limiting
+## 🚦 Rate Limiting
 
-Both authentication methods count toward the same limits for the selected key.
-Check [Your API keys](https://personal.bgproutes.io) for your limits, or run
-`bgproutes status -v` for the key selected through OAuth. The default limits are
+The Data API tracks request count, total server execution time and data volume
+over a rolling one-hour window for each API key. The same limits apply whether
+you use the key directly or sign in with OAuth. Run one query at a time per key.
+Requests that exceed a limit receive `429 Too Many Requests`.
 
-- 1,000 requests per hour
-- 5 minutes of server execution time per hour
-- 100 MB of data transferred per hour
-- One concurrent query per key
+In addition to these per-key limits, some endpoints restrict how you can
+combine query parameters. For example, the limits for `rib()` depend on the
+number of vantage points and the prefix filters you use.
 
-Requests exceeding these limits will be rejected with status code `429 Too Many Requests`.
+- Without a prefix filter, you can query up to 10 vantage points at a time.
+- For more than 10 vantage points, supply `prefix_exact_match` or `prefix_filter`.
+  In this case, `prefix_exact_match` accepts up to 10 prefixes.
 
-For the `rib` function, there are limits on the number of queried vantage points and prefixes to prevent excessive resource usage.  
-In particular, retrieving full RIBs from all vantage points can consume significant bandwidth and server time.
+For 25 unfiltered RIBs, you need at least three requests. Large RIBs may
+require [smaller batches](#query-timeouts) to finish in time.
 
-To manage this, the following rules apply:
-- If you query more than 10 prefixes, you are limited to a maximum of 10 vantage points.
-- Conversely, if you query more than 10 vantage points, you are limited to a maximum of 10 exact-match prefixes.
+For endpoint restrictions, open **How to use the data → Data API** in
+[Personal Explorer](https://personal.bgproutes.io/dashboard) and select the
+endpoint. To check your key’s limits, open **Your API keys → Data API keys**.
 
-To help you manage your usage, the `vantage_points`, `updates`, and `rib` functions include a `details` parameter.  
-By default, it is set to `False`, returning only the requested data.  
-If set to `True`, the response will also include metadata such as server execution time and the size of the downloaded response in bytes.  
-This information can help you monitor your usage and optimize your queries to stay within your rate limits.
+## Monitoring usage
 
-#### Example with details set to True.
+By default, `vantage_points()`, `updates()` and `rib()` return only the
+requested data (`details=False`). Set `details=True` to see how much server
+time each request uses and how much data it returns.
 
 ```python
-result = vantage_points(
-    sources=["bgproutes.io"],
-    countries=["FR"],
-    details=True
-)
+from pybgproutesapi import vantage_points
+
+result = vantage_points(vp_asns=[16276], details=True)
+
+print(f"Vantage points: {len(result['data'])}")
+print(f"Server execution time: {result['seconds']} seconds")
+print(f"Response data: {result['bytes']:,} bytes")
 ```
 
-`result` is a dictionary with three keys:
-- `seconds`: the execution time of the request on our server
-- `bytes`: the number of bytes transferred
-- `data`: the parsed vantage-point objects
+`result["data"]` contains the same data you would get with `details=False`.
+The `bytes` field counts the serialized size of `data` and `info` (when present).
+To estimate usage, count requests and sum `seconds` and `bytes` across all jobs
+that used the same key in the last 60 minutes.
 
-With `details=False`, only the content of `data` would be returned.
+## Query timeouts
 
-## 📌 Advices
+Queries typically time out after **60 seconds**. If a batch times out, keep
+the completed results and split the failed batch in half. Use
+[`details=True`](#monitoring-usage) to check how long each smaller request takes.
 
-- Use `prefix_filter` and `aspath_regexp` to narrow down results efficiently
-- Setting `return_count=True` can significantly improve performance when you just want totals
+- **RIB snapshots** — For large, unfiltered RIBs, start with one vantage point
+  per request. Use the same UTC `date` for every batch so the snapshots align.
+- **Updates** — Query fewer vantage points or shorten the time window.
+  Both endpoints of the time range are inclusive. To avoid duplicates, split
+  an hour into `12:00:00`–`12:29:59` and `12:30:00`–`12:59:59` UTC.
+- **Counts** — Split at a bucket boundary and keep `interval_time` fixed.
+  Since `count()` excludes `end_date`, use it as the next request’s `start_date`.
 
-For more details, visit the full [bgproutes.io API Documentation](https://api.bgproutes.io).
+If a retry returns HTTP `429`, read the `RateLimitError` message. Wait if the
+previous query is still running or your hourly allowance is exhausted. If the
+query exceeds an endpoint limit, reduce its scope before retrying.
+
+## 📌 Query tips
+
+- Prefer `prefix_exact_match` and `aspath_exact_match` when you know the exact
+  prefixes or paths. Use `prefix_filter` for prefix ranges and `aspath_regexp`
+  for path patterns.
+- Set `return_count=True` in `updates()` or `rib()` when you only need totals.
+- To check which prefixes a vantage point sees, set `return_aspath=False`
+  and `return_community=False` in `rib()` to reduce the response size.
+
+For more examples, open **How to use the data → Data API → Filtering Logic**
+in [Personal Explorer](https://personal.bgproutes.io/dashboard).
 
 ## Contact
 
