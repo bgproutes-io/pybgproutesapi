@@ -5,24 +5,21 @@ It provides convenient functions to query BGP vantage points, updates, and RIB s
 
 ## Installation
 
-Use Python 3.10 or later. `pybgproutesapi` requires `bgproutes-auth`. Until
-`bgproutes-auth` is published, give pip both local checkout paths.
+Install the published client from PyPI using Python 3.10 or later.
 
 ```bash
-python -m pip install ./auth ./pybgproutesapi-oauth
+python -m pip install pybgproutesapi
 ```
 
-If you already installed `bgproutes-auth`, run `python -m pip install .`
-from this checkout.
+The PyPI release (0.1.5) uses an [API key](#api-key). To try OAuth,
+[install the OAuth branch from source](docs/oauth.md#install-the-oauth-branch).
 
 ## Sign in
 
-The `bgproutes-auth` package supplies the `bgproutes` CLI and the local login.
-All authentication methods work with the same Python scripts.
-
 ### OAuth on a desktop or remote server
 
-Run this on the machine where your Python script will run.
+After installing the OAuth branch, run these commands on the machine
+where your Python script will run.
 
 ```bash
 bgproutes login

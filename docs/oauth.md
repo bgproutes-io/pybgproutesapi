@@ -4,13 +4,23 @@
 authentication. The same login can authorize other bgproutes.io services.
 This package provides the Data API wrappers.
 
-## Sign in
+## Install the OAuth branch
 
-Use the Python environment that runs your script. From the directory containing
-the local source checkouts, install the packages together.
+Use Python 3.10 or later in the environment that runs your script.
+`pybgproutesapi` declares `bgproutes-auth` as a dependency. Until
+`bgproutes-auth` is on PyPI, install it once with `python -m pip install ./auth`
+from the parent directory of the [auth checkout](https://github.com/bgproutes-io/auth).
+
+With the `oauth` branch checked out, run this from the directory containing
+the `pybgproutesapi` repository.
 
 ```bash
-python -m pip install ./auth ./pybgproutesapi-oauth
+python -m pip install ./pybgproutesapi
+```
+
+## Sign in
+
+```bash
 bgproutes login
 ```
 
