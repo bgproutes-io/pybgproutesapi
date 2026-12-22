@@ -11,12 +11,19 @@ the local source checkouts, install the packages together.
 
 ```bash
 python -m pip install ./auth ./pybgproutesapi-oauth
-bgproutes login --device
+bgproutes login
 ```
 
-Open the URL from your terminal on your laptop or phone. Confirm the code, sign
-in, review the requested services and choose a historical key. The terminal
-reports success once the credentials are stored. No helper shell is required.
+Device login prints a link and a short code. On a desktop it also opens the
+approval page in your browser. Over SSH or if the browser doesn't open,
+follow the link on your laptop or phone. Confirm the code, sign in, review
+the requested services and choose a historical key. Keep the terminal open
+until it reports success. No helper shell or callback port is required.
+
+Use `bgproutes login --no-browser` or `bgproutes login --device` to open the
+link yourself. In Python, `pybgproutesapi.login()` follows the same default
+as the CLI. Use `pybgproutesapi.login(open_browser=False)` or
+`pybgproutesapi.login(device=True)` for a manual prompt.
 
 ```python
 from pybgproutesapi import vantage_points
@@ -32,10 +39,11 @@ the issuer, authorized APIs and expiration times. Both commands work offline.
 Use `bgproutes status --refresh` to renew the tokens and fetch current limits
 or fill in missing details for an older login.
 `bgproutes logout` revokes the login.
-Existing calls to `pybgproutesapi.login(device=True)`, `status()`, and
-`logout()` use the shared implementation. `python -m pybgproutesapi` also
-continues to work. Use `bgproutes login` for browser callback login on an
-issuer that supports Data API authorization codes with PKCE.
+The Python functions `pybgproutesapi.status()` and `pybgproutesapi.logout()`
+and the CLI `python -m pybgproutesapi` use the shared implementation.
+For an issuer that supports Data API authorization codes with a local
+callback, use `bgproutes login --pkce` or `pybgproutesapi.login(device=False)`.
+The `--port` option also selects the callback flow.
 
 ## Sign in during a query
 
@@ -66,6 +74,17 @@ exact API origin. The test installation can supply defaults in
 `etc/bgproutes_auth/oauth.json` under the Python environment. The client
 also checks the previous `etc/bgproutes_oauth/oauth.json` and
 `etc/pybgproutesapi/oauth.json` locations if the new file is absent.
+
+To try the bgproutes.io test deployment, run these commands in the same
+shell as your script.
+
+```bash
+export BGP_OAUTH_ISSUER=https://test.bgproutes.io
+export BGP_API_BASE_URL=https://test.bgproutes.io:10506
+unset BGP_API_KEY
+bgproutes login
+bgproutes status -v
+```
 
 An explicit `api_key=` has priority over `BGP_API_KEY`, followed by the
 OAuth session. Use `unset BGP_API_KEY` if needed. Queries only start a login

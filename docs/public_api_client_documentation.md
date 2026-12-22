@@ -12,11 +12,13 @@ Pass `details`, `base_url`, and `api_key` by keyword. Pass `vrf_names` by keywor
 
 ## Local OAuth session
 
-On a remote server, run `bgproutes login --device` and approve on your phone
-or laptop. For browser callback login, use `bgproutes login`. The Python
-equivalents are `pybgproutesapi.login(device=True)`, `pybgproutesapi.login()`,
-`pybgproutesapi.status()` and `pybgproutesapi.logout()`. Queries never open a
-browser automatically. Catch `pybgproutesapi.OAuthError` for OAuth failures.
+Run `bgproutes login` or call `pybgproutesapi.login()` to sign in by device
+code. On a desktop the browser opens automatically. Over SSH, open the printed
+link on your laptop or phone. Use `bgproutes login --no-browser` or
+`pybgproutesapi.login(open_browser=False)` to open the link yourself.
+Use `pybgproutesapi.status()` to check the login and `pybgproutesapi.logout()`
+to revoke it. Queries never open a browser automatically.
+Catch `pybgproutesapi.OAuthError` for OAuth failures.
 See [OAuth sign-in](oauth.md) for browser options, refresh and revocation.
 
 ## `vantage_points(...)`

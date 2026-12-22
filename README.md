@@ -20,40 +20,28 @@ from this checkout.
 The `bgproutes-auth` package supplies the `bgproutes` CLI and the local login.
 All authentication methods work with the same Python scripts.
 
-### OAuth on a remote server
+### OAuth on a desktop or remote server
 
 Run this on the machine where your Python script will run.
 
 ```bash
-bgproutes login --device
+bgproutes login
+bgproutes status -v
 ```
 
-Open the printed URL on a phone or laptop and enter the code from your
-terminal. Sign in, select your historical API key and approve. You can now
-run your script. Use `bgproutes status` to check your login and
-`bgproutes logout` to revoke it.
+The CLI prints a link and code and opens your browser on a desktop. Over SSH,
+open the link on your laptop or phone. Verify the code, sign in and approve
+a historical API key. Keep the terminal open until sign-in finishes.
+`bgproutes login --device` and `bgproutes login --no-browser` skip automatic
+browser launch. Use `bgproutes logout` to revoke the login.
 
-On headless Linux, the client can use the kernel keyring across SSH sessions
+The client saves tokens in your OS keyring and refreshes them automatically.
+On headless Linux, it can use the kernel keyring across SSH sessions
 without a desktop or a helper shell. The Data API defaults to
 `https://api.bgproutes.io`. To use another deployment, set `BGP_API_BASE_URL`
 before login and keep it set for your script. The issuer must support device
 login for that API. See the [OAuth guide](docs/oauth.md) for deployment
 settings and credential storage.
-
-### OAuth on a personal computer
-
-This requires a deployment that supports Data API authorization codes with
-PKCE. For the device-enabled test deployment use `bgproutes login --device`.
-
-```bash
-bgproutes login
-bgproutes status
-```
-
-In the browser, sign in, select your historical API key and approve access.
-The client saves tokens in your OS keyring and refreshes them automatically.
-Use `bgproutes logout` to revoke the grant and clear the saved login.
-See the [OAuth guide](docs/oauth.md) for test deployments and troubleshooting.
 
 ### API key
 
