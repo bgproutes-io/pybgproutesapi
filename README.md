@@ -5,10 +5,20 @@ It provides convenient functions to query BGP vantage points, updates, and RIB s
 
 ## Installation
 
-Install the client from PyPI using Python 3.10 or later.
+Use Python 3.10 or later and Git with SSH access to the
+[auth repository](https://github.com/bgproutes-io/auth). Start in a new
+directory and clone both repositories from `main`. Install `bgproutes-auth`
+first so the client can use it in the same virtual environment.
 
 ```bash
-python -m pip install pybgproutesapi
+python3 -m venv .bgproutes-venv
+. .bgproutes-venv/bin/activate
+git clone --depth 1 --branch main git@github.com:bgproutes-io/auth.git
+git clone --depth 1 --branch main https://github.com/bgproutes-io/pybgproutesapi.git
+python -m pip install ./auth
+python -m pip install ./pybgproutesapi
+python -m pip check
+python -m pybgproutesapi login --help
 ```
 
 ## Authentication
