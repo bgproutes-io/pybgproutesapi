@@ -4,6 +4,7 @@ from .endpoints.updates import updates
 from .endpoints.rib import rib
 from .endpoints.topology import topology
 from .endpoints.count import count
+from .endpoints.monitoring import monitoring
 from .endpoints.internal import (
     bmp_rib_with_status,
     bmp_updates_for_analysis,
@@ -21,6 +22,7 @@ __all__ = [
     "updates",
     "topology",
     "count",
+    "monitoring",
     "bmp_rib_with_status",
     "bmp_updates_for_analysis",
     "route_propagation_path",
