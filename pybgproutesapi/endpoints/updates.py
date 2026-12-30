@@ -1,3 +1,4 @@
+from ..utils.read_options import route_options
 from typing import List, Optional, Any, Dict, Union, Tuple
 from ..utils.vp import VPBGP, VPBMP
 from ..utils.query import get, post, _csv
@@ -6,7 +7,7 @@ def updates(
     vps: Union[VPBGP | VPBMP, List[VPBGP | VPBMP]],
     start_date: str,
     end_date: str,
-    bmp_feed_type: Optional[str] = None,
+    bmp_feed_type: Optional[Union[List[str], str]] = None,
     return_count: bool = False,
     data_afi: int = None,
     max_updates_to_return: Optional[int] = None,
@@ -29,6 +30,10 @@ def updates(
     rov_status_filter: Optional[Union[List[str], str]] = None,
     aspa_status_filter: Optional[Union[List[str], str]] = None,
     get_metadata: bool = False,
+    *,
+    data_safi: Optional[int] = None,
+    return_additional_info: Optional[bool] = None,
+    **route_filters: Any,
 ) -> Any:
 
     # Normalize prefix_filter
@@ -52,7 +57,7 @@ def updates(
     params = {
         "vp_bgp_ids": _csv(vp_bgp_ids) if vp_bgp_ids else None,
         "vp_bmp_ids": _csv(vp_bmp_ids) if vp_bmp_ids else None,
-        "bmp_feed_type": bmp_feed_type,
+        "bmp_feed_type": _csv(bmp_feed_type),
         "start_date": start_date,
         "end_date": end_date,
         "data_afi": data_afi,
@@ -75,9 +80,16 @@ def updates(
         "aspa_status_filter": _csv(aspa_status_filter),
         "get_metadata": get_metadata,
     }
+    filters = route_options(route_filters)
+    params.update(filters)
+    if data_safi is not None:
+        params["data_safi"] = data_safi
+    if return_additional_info is not None:
+        params["return_additional_info"] = return_additional_info
+
 
     # Use POST if too many exact matches, otherwise GET
-    if (len(vp_bgp_ids) + len(vp_bmp_ids) > 100
+    if (filters or return_additional_info is not None or len(vp_bgp_ids) + len(vp_bmp_ids) > 100
         or (isinstance(aspath_exact_match, list) and len(aspath_exact_match) > 10)
         or (isinstance(prefix_exact_match, list) and len(prefix_exact_match) > 10)
     ):

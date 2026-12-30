@@ -1,3 +1,4 @@
+from ..utils.read_options import route_options
 from typing import List, Optional, Any, Dict, Union, Tuple
 from ..utils.vp import VPBGP, VPBMP
 from ..utils.query import get, post, _csv
@@ -5,7 +6,7 @@ from ..utils.query import get, post, _csv
 def rib(
     vps: Union[VPBGP | VPBMP, List[VPBGP | VPBMP]],
     date: str,
-    bmp_feed_type: Optional[str] = None,
+    bmp_feed_type: Optional[Union[List[str], str]] = None,
     data_afi: int = None,
     prefix_filter: Optional[Union[List[Tuple[str, str]], str]] = None,
     prefix_exact_match: Optional[Union[List[str], str]] = None,
@@ -28,6 +29,12 @@ def rib(
     stop_index: Optional[int] = None,
     api_key: str = None,
     get_metadata: bool = False,
+    *,
+    data_safi: Optional[int] = None,
+    return_additional_info: Optional[bool] = None,
+    bmp_filtered_only: Optional[bool] = None,
+    use_updates: Optional[bool] = None,
+    **route_filters: Any,
 ) -> Any:
     # Normalize prefix_filter
     if isinstance(prefix_filter, list):
@@ -50,7 +57,7 @@ def rib(
     params = {
         "vp_bgp_ids": _csv(vp_bgp_ids) if vp_bgp_ids else None,
         "vp_bmp_ids": _csv(vp_bmp_ids) if vp_bmp_ids else None,
-        "bmp_feed_type": bmp_feed_type,
+        "bmp_feed_type": _csv(bmp_feed_type),
         "date": date,
         "data_afi": data_afi,
         "prefix_filter": pf_str,
@@ -72,9 +79,20 @@ def rib(
         "stop_index": stop_index,
         "get_metadata": get_metadata,
     }
+    filters = route_options(route_filters)
+    params.update(filters)
+    if data_safi is not None:
+        params["data_safi"] = data_safi
+    if return_additional_info is not None:
+        params["return_additional_info"] = return_additional_info
+    if bmp_filtered_only is not None:
+        params["bmp_filtered_only"] = bmp_filtered_only
+    if use_updates is not None:
+        params["use_updates"] = use_updates
+
 
     # Use POST if large lists are provided
-    if (len(vp_bgp_ids) + len(vp_bmp_ids) > 100
+    if (filters or return_additional_info is not None or bmp_filtered_only is not None or use_updates is not None or len(vp_bgp_ids) + len(vp_bmp_ids) > 100
         or (isinstance(aspath_exact_match, list) and len(aspath_exact_match) > 10)
         or (isinstance(prefix_exact_match, list) and len(prefix_exact_match) > 10)
     ):

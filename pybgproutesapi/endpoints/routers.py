@@ -23,12 +23,20 @@ def routers(
     details: bool = False,
     base_url: str = None,
     api_key: str = None,
+    *,
+    data_safi: Optional[int] = None,
+    data_afi: Optional[int] = None,
 ) -> Any:
     params = {
         "peering_protocol": peering_protocol,
         "vp_asns": _csv(vp_asns),
         "bmp_parent_asns": _csv(bmp_parent_asns),
     }
+    if data_safi is not None:
+        params["data_safi"] = data_safi
+    if data_afi is not None:
+        params["data_afi"] = data_afi
+
     response = get("/routers", params, details, base_url=base_url, api_key=api_key)
     if details:
         parsed = dict(response)
