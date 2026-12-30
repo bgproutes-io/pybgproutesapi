@@ -4,6 +4,11 @@ from .endpoints.updates import updates
 from .endpoints.rib import rib
 from .endpoints.topology import topology
 from .endpoints.count import count
+from .endpoints.internal import (
+    bmp_rib_with_status,
+    bmp_updates_for_analysis,
+    route_propagation_path,
+)
 from .utils.prints import format_updates_response, format_rib_response
 from .utils.helpers import chunked, merge_responses
 from .oauth import login, logout, status
@@ -16,6 +21,9 @@ __all__ = [
     "updates",
     "topology",
     "count",
+    "bmp_rib_with_status",
+    "bmp_updates_for_analysis",
+    "route_propagation_path",
     "format_updates_response",
     "format_rib_response",
     "chunked",

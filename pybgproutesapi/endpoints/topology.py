@@ -17,6 +17,8 @@ def topology(
     details: bool = False,
     base_url: str = None,
     api_key: str = None,
+    *,
+    data_safi: Optional[int] = None,
 ) -> Any:
     """
     Fetch the AS-level topology built from the RIB/updates of multiple vantage points.
@@ -60,6 +62,9 @@ def topology(
         "as_to_ignore": ",".join(map(str, as_to_ignore)) if isinstance(as_to_ignore, list) else as_to_ignore,
         "ignore_private_asns": ignore_private_asns,
     }
+    if data_safi is not None:
+        params["data_safi"] = data_safi
+
 
     if len(vp_bgp_ids) + len(vp_bmp_ids) > 10 or (as_to_ignore is not None and len(as_to_ignore) > 10):
         return post("/topology", params, details, base_url=base_url, api_key=api_key)

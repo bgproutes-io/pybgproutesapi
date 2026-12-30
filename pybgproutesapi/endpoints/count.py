@@ -28,6 +28,10 @@ def count(
     details: bool = False,
     base_url: str = None,
     api_key: str = None,
+    *,
+    data_safi: Optional[int] = None,
+    data_afi: Optional[int] = None,
+    flow_prefix_filter: Optional[List[Tuple[str, str, str]]] = None,
 ) -> Any:
     """Count BGP/BMP updates in fixed-size time buckets."""
     if isinstance(vps, (VPBGP, VPBMP)):
@@ -58,8 +62,16 @@ def count(
         "aspa_status_filter": _csv(aspa_status_filter),
         "bmp_visibility": bmp_visibility,
     }
+    if data_safi is not None:
+        params["data_safi"] = data_safi
+    if data_afi is not None:
+        params["data_afi"] = data_afi
+    if flow_prefix_filter is not None:
+        params["flow_prefix_filter"] = flow_prefix_filter
+
     if (
-        len(vp_bgp_ids) + len(vp_bmp_ids) > 100
+        flow_prefix_filter is not None
+        or len(vp_bgp_ids) + len(vp_bmp_ids) > 100
         or (isinstance(aspath_exact_match, list) and len(aspath_exact_match) > 10)
         or (isinstance(prefix_exact_match, list) and len(prefix_exact_match) > 10)
     ):

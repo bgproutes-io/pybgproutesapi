@@ -1,5 +1,5 @@
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional, List, Any, Dict
 
 @dataclass
@@ -25,6 +25,7 @@ class VP:
     rib_history: Optional[Any] = None
     rib_status: Optional[Any] = None
     metadata: Optional[Any] = None
+    rib_sizes: Optional[Dict[str, int]] = field(default=None, kw_only=True)
     
     def __eq__(self, other):
         if not isinstance(other, VP):

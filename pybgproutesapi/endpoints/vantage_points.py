@@ -32,6 +32,8 @@ def vantage_points(
     vrf_names: Optional[Union[List[str], str]] = None,
     base_url: str = None,
     api_key: str = None,
+    *,
+    data_safi: Optional[int] = None,
 ) -> List[Union[VPBGP, VPBMP]]:
     # Normalize params to CSV where the API expects comma-separated strings
     params = {
@@ -62,6 +64,9 @@ def vantage_points(
         "return_rib_status": return_rib_status,
         "return_metadata": return_metadata
     }
+    if data_safi is not None:
+        params["data_safi"] = data_safi
+
 
     items = get("/vantage_points", params, details, base_url=base_url, api_key=api_key)
 
@@ -118,6 +123,7 @@ def parse_vps(vp_items: dict[str, list[dict[str, int | str]]]):
                 vrf_name=vrf_name,
                 source=source,
                 rib_size_v4=rib_size_v4,
+                rib_sizes=it.get("rib_sizes"),
                 rib_size_v6=rib_size_v6,
                 country=country,
                 org_name=org_name,
@@ -181,6 +187,7 @@ def parse_vps(vp_items: dict[str, list[dict[str, int | str]]]):
                 vrf_name=vrf_name,
                 source=source,
                 rib_size_v4=rib_size_v4,
+                rib_sizes=it.get("rib_sizes"),
                 rib_size_v6=rib_size_v6,
                 country=country,
                 org_name=org_name,
