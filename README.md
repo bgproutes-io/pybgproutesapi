@@ -7,14 +7,14 @@ It provides convenient functions to query BGP vantage points, updates, and RIB s
 
 Use Python 3.10 or later and Git with SSH access to the
 [auth repository](https://github.com/bgproutes-io/auth). Start in a new
-directory and clone both repositories from `main`. Install `bgproutes-auth`
+directory and clone both repositories. Install `bgproutes-auth`
 first so the client can use it in the same virtual environment.
 
 ```bash
 python3 -m venv .bgproutes-venv
 . .bgproutes-venv/bin/activate
-git clone --depth 1 --branch main git@github.com:bgproutes-io/auth.git
-git clone --depth 1 --branch main https://github.com/bgproutes-io/pybgproutesapi.git
+git clone git@github.com:bgproutes-io/auth.git
+git clone https://github.com/bgproutes-io/pybgproutesapi.git
 python -m pip install ./auth
 python -m pip install ./pybgproutesapi
 python -m pip check
@@ -23,34 +23,14 @@ python -m pybgproutesapi login --help
 
 ## Authentication
 
-Choose either **an API key** or **OAuth**. Both work with the same
-[Python code](#quickstart). The client checks the `api_key=` argument first,
-then `BGP_API_KEY`, then your saved OAuth login. A rejected key never causes
-the client to switch to another credential.
-
-### API key
-
-Existing scripts that use `BGP_API_KEY` keep working without an OAuth login
-or an OS keyring. Create a historical key in
-[Your API keys](https://personal.bgproutes.io) and export it in the shell
-where you run your script.
-
-```bash
-export BGP_API_KEY="your-api-key"
-```
-
-In Bash, you can also enter the key privately to keep it out of shell history.
-
-```bash
-read -rs -p "Data API key: " BGP_API_KEY
-echo
-export BGP_API_KEY
-```
+We recommend [OAuth](#oauth) so you can run queries without copying your API
+key into a script or shell. You can also [use an API key directly](#api-key).
+Both methods work with the same [Python code](#quickstart).
 
 ### OAuth
 
-Sign in on the machine that runs your Python script. You select a historical
-API key in the personal dashboard. The client stores OAuth tokens in the OS
+Sign in on the machine that runs your Python script. Select your API key
+in [Personal Explorer](https://personal.bgproutes.io). The client stores OAuth tokens in the OS
 keyring and refreshes them automatically. Your script never needs the original key.
 
 To use OAuth, omit `api_key=` from your calls and clear any API key override
@@ -79,10 +59,33 @@ finishes. Device login needs no SSH tunnel or callback port.
 key, run `bgproutes login` again. You can use `python -m pybgproutesapi` in
 place of `bgproutes`.
 
+### API key
+
+Existing scripts that use `BGP_API_KEY` keep working without an OAuth login
+or an OS keyring. Create an API key in
+[Your API keys](https://personal.bgproutes.io) and export it in the shell
+where you run your script.
+
+```bash
+export BGP_API_KEY="your-api-key"
+```
+
+In Bash, you can also enter the key privately to keep it out of shell history.
+
+```bash
+read -rs -p "Data API key: " BGP_API_KEY
+echo
+export BGP_API_KEY
+```
+
+The client checks the `api_key=` argument first, then `BGP_API_KEY`, then
+your saved OAuth login. If a key is rejected, the client does not retry
+with another credential.
+
 ## Quickstart
 
-After setting `BGP_API_KEY` or signing in with OAuth, list the vantage
-points for AS16276 with the same Python code.
+After signing in with OAuth or setting `BGP_API_KEY`, list the vantage
+points for AS16276.
 
 ```python
 from pybgproutesapi import vantage_points
@@ -211,7 +214,7 @@ There is only one exception for the `topology` (see documentation for further de
 
 The Data API tracks request count, total server execution time and data volume
 over a rolling one-hour window for each API key. The same limits apply whether
-you use the key directly or sign in with OAuth. Run one query at a time per key.
+you sign in with OAuth or use the key directly. Run one query at a time per key.
 Requests that exceed a limit receive `429 Too Many Requests`.
 
 In addition to these per-key limits, some endpoints restrict how you can
