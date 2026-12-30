@@ -1,10 +1,11 @@
+import os
 from typing import Any
 
 import requests
-from bgproutes_auth import get_session
 
 from ..constants import API_VERSION
-from .errors import BGPAPIError, handle_error_response
+from ..oauth import OAUTH_INSTALL_HINT, api_url, get_session
+from .errors import BGPAPIError, OAuthError, handle_error_response
 
 
 def _csv(val: list[Any] | str | None) -> str | None:
@@ -16,9 +17,38 @@ def _csv(val: list[Any] | str | None) -> str | None:
     return ",".join(map(str, val))
 
 
+def _api_key_request(method, path, base_url, api_key, **kwargs):
+    """Send a key without the optional OAuth package or a credential store."""
+    if api_key == "":
+        raise OSError("An explicit API key must not be empty.")
+    key = api_key if api_key is not None else os.getenv("BGP_API_KEY")
+    if not key:
+        raise OAuthError("Pass api_key= or set BGP_API_KEY. " + OAUTH_INSTALL_HINT)
+
+    url = api_url(base_url, api_key=True) + path
+    timeout = float(os.getenv("BGP_API_TIMEOUT", "300"))
+    with requests.Session() as session:
+        session.trust_env = False  # Ignore credentials from .netrc.
+        request = requests.Request(method, url, headers={"x-api-key": key}, **kwargs)
+        prepared = session.prepare_request(request)
+        try:
+            response = session.send(prepared, allow_redirects=False, timeout=timeout)
+        finally:
+            # Responses and transport errors can expose the prepared request.
+            prepared.headers.pop("x-api-key", None)
+        if 300 <= response.status_code < 400:
+            response.close()
+            raise BGPAPIError("The API returned a redirect. Check the configured base URL.")
+        return response
+
+
 def _request(method, path, details, base_url, api_key, **kwargs):
-    with get_session("data", base_url=base_url, api_key=api_key) as session:
-        response = session.request(method, f"/{API_VERSION}{path}", **kwargs)
+    path = f"/{API_VERSION}{path}"
+    if get_session is None:
+        response = _api_key_request(method, path, base_url, api_key, **kwargs)
+    else:
+        with get_session("data", base_url=base_url, api_key=api_key) as session:
+            response = session.request(method, path, **kwargs)
     try:
         content = response.json()
     except ValueError:

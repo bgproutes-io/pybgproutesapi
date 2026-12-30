@@ -5,20 +5,15 @@ It provides convenient functions to query BGP vantage points, updates, and RIB s
 
 ## Installation
 
-Use Python 3.10 or later and Git with SSH access to the
-[auth repository](https://github.com/bgproutes-io/auth). Start in a new
-directory and clone both repositories. Install `bgproutes-auth`
-first so the client can use it in the same virtual environment.
+Use Python 3.10 or later and Git. The client only requires `requests`,
+which pip installs automatically. If you [use an API key directly](#api-key),
+this is the only installation step.
 
 ```bash
 python3 -m venv .bgproutes-venv
 . .bgproutes-venv/bin/activate
-git clone git@github.com:bgproutes-io/auth.git
 git clone https://github.com/bgproutes-io/pybgproutesapi.git
-python -m pip install ./auth
 python -m pip install ./pybgproutesapi
-python -m pip check
-python -m pybgproutesapi login --help
 ```
 
 ## Authentication
@@ -29,9 +24,20 @@ Both methods work with the same [Python code](#quickstart).
 
 ### OAuth
 
+OAuth requires the optional [bgproutes-auth](https://github.com/bgproutes-io/auth)
+package. With SSH access to the repository, install it in the same virtual
+environment as `pybgproutesapi`. You can add it later without reinstalling
+the client.
+
+```bash
+git clone git@github.com:bgproutes-io/auth.git
+python -m pip install ./auth
+python -m pip check
+```
+
 Sign in on the machine that runs your Python script. Select your API key
-in [Personal Explorer](https://personal.bgproutes.io). The client stores OAuth tokens in the OS
-keyring and refreshes them automatically. Your script never needs the original key.
+in [Personal Explorer](https://personal.bgproutes.io). The client stores OAuth
+tokens in the OS keyring and refreshes them automatically.
 
 To use OAuth, omit `api_key=` from your calls and clear any API key override
 in the current shell.
@@ -61,10 +67,9 @@ place of `bgproutes`.
 
 ### API key
 
-Existing scripts that use `BGP_API_KEY` keep working without an OAuth login
-or an OS keyring. Create an API key in
-[Your API keys](https://personal.bgproutes.io) and export it in the shell
-where you run your script.
+Direct API key access works without `bgproutes-auth`, OAuth login or an OS
+keyring. Create a key in [Personal Explorer](https://personal.bgproutes.io)
+and set `BGP_API_KEY` in the shell where you run your script.
 
 ```bash
 export BGP_API_KEY="your-api-key"
@@ -78,9 +83,18 @@ echo
 export BGP_API_KEY
 ```
 
-The client checks the `api_key=` argument first, then `BGP_API_KEY`, then
-your saved OAuth login. If a key is rejected, the client does not retry
-with another credential.
+You can also pass a key directly to any endpoint function.
+
+```python
+from getpass import getpass
+from pybgproutesapi import vantage_points
+
+points = vantage_points(vp_asns=[16276], api_key=getpass("Data API key: "))
+```
+
+The client checks `api_key=` first, then `BGP_API_KEY`. If neither supplies
+a key, it uses your saved OAuth login when `bgproutes-auth` is installed.
+If a key is rejected, the client does not retry with another credential.
 
 ## Quickstart
 
@@ -96,7 +110,8 @@ for vp in vantage_points(vp_asns=[16276]):
 
 ### Optional OAuth login in Python
 
-Run [this example](examples/auto_login.py) with `python examples/auto_login.py`
+After [installing bgproutes-auth](#oauth), run [this example](examples/auto_login.py)
+with `python examples/auto_login.py`
 to list vantage points for AS16276 without signing in from the CLI first.
 Leave `BGP_API_KEY` unset so the client uses OAuth.
 

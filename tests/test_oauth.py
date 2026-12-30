@@ -1,24 +1,31 @@
-"""Public integration contract with the separately installed local OAuth package."""
+"""Run the Data API contract tests with and without the optional OAuth package."""
 
 import json
 import os
 import tempfile
 import time
 import unittest
+from contextlib import nullcontext
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-import bgproutes_auth as auth
 import pybgproutesapi as api
 import requests
 from pybgproutesapi.utils.errors import BGPAPIError, InvalidAPIKeyError, RateLimitError
 from pybgproutesapi.utils.query import post
 
+try:
+    import bgproutes_auth as auth
+except ModuleNotFoundError as exc:
+    if exc.name != "bgproutes_auth":
+        raise
+    auth = None
+
 
 class DataClientTests(unittest.TestCase):
     def setUp(self):
-        cache = tempfile.TemporaryDirectory()
-        self.addCleanup(cache.cleanup)
+        self.calls = []
+        self.status = 200
         for context in (
             patch.dict(
                 os.environ,
@@ -26,9 +33,17 @@ class DataClientTests(unittest.TestCase):
                 BGP_OAUTH_ISSUER="https://issuer.example.org",
                 BGP_API_KEY="",
             ),
+            patch.object(requests.Session, "send", side_effect=self.respond),
+        ):
+            context.start()
+            self.addCleanup(context.stop)
+
+    def mock_login(self):
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        for context in (
             patch("platformdirs.user_cache_dir", return_value=cache.name),
             patch("bgproutes_auth._credentials._native_keyring"),
-            patch.object(requests.Session, "send", side_effect=self.respond),
         ):
             context.start()
             self.addCleanup(context.stop)
@@ -41,8 +56,6 @@ class DataClientTests(unittest.TestCase):
                 "expires_at": int(time.time()) + 600,
             }
         )
-        self.calls = []
-        self.status = 200
 
     def respond(self, request, **options):
         self.assertFalse(options["allow_redirects"])
@@ -79,7 +92,9 @@ class DataClientTests(unittest.TestCase):
         )
         self.assertEqual(self.calls[-1][0], "POST")
 
+    @unittest.skipIf(auth is None, "requires bgproutes-auth")
     def test_existing_login_is_shared_with_all_wrappers(self):
+        self.mock_login()
         self.assertIs(api.login, auth.login)
         self.assertIs(api.logout, auth.logout)
         self.assertIs(api.OAuthError, auth.OAuthError)
@@ -90,11 +105,16 @@ class DataClientTests(unittest.TestCase):
             self.assertEqual(headers["Authorization"], "Bearer saved-access")
             self.assertNotIn("x-api-key", headers)
 
+    def forbid_keyring(self):
+        if auth is None:
+            return nullcontext()
+        return patch("bgproutes_auth._credentials._native_keyring", side_effect=AssertionError)
+
     def test_exported_api_key_works_for_all_wrappers_without_oauth(self):
         os.environ["BGP_API_KEY"] = "environment-key"
         del os.environ["BGP_API_BASE_URL"]
         del os.environ["BGP_OAUTH_ISSUER"]
-        with patch("bgproutes_auth._credentials._native_keyring", side_effect=AssertionError):
+        with self.forbid_keyring():
             self.exercise_all_wrappers()
             self.status = 403
             with self.assertRaises(InvalidAPIKeyError):
@@ -107,7 +127,7 @@ class DataClientTests(unittest.TestCase):
 
     def test_data_key_precedence_and_custom_origin(self):
         os.environ["BGP_API_KEY"] = "environment-key"
-        with patch("bgproutes_auth._credentials._native_keyring", side_effect=AssertionError):
+        with self.forbid_keyring():
             api.routers(api_key="explicit-key", base_url="https://custom.example.org")
             post("/updates", {"flag": True})
             with self.assertRaises(OSError):
@@ -117,7 +137,9 @@ class DataClientTests(unittest.TestCase):
             self.assertEqual(call[2]["x-api-key"], key)
             self.assertNotIn("Authorization", call[2])
 
+    @unittest.skipIf(auth is None, "requires bgproutes-auth")
     def test_original_error_types(self):
+        self.mock_login()
         for status, error, key in (
             (403, api.OAuthError, None),
             (429, RateLimitError, None),
@@ -129,3 +151,32 @@ class DataClientTests(unittest.TestCase):
             with self.assertRaises(error):
                 api.routers(api_key=key)
         self.assertEqual(len(self.calls), 5)
+
+    @unittest.skipUnless(auth is None, "requires an API-key-only installation")
+    def test_missing_auth_has_actionable_errors(self):
+        with self.assertRaisesRegex(api.OAuthError, "BGP_API_KEY"):
+            api.routers()
+        for helper in (api.login, api.logout, api.status):
+            with self.assertRaisesRegex(api.OAuthError, "bgproutes-auth"):
+                helper()
+        self.assertEqual(self.calls, [])
+
+    def test_key_requests_reject_redirects_and_unsafe_origins(self):
+        for origin in ("http://data.example.org", "https://data.example.org:65536",
+                       "https://data.example.org/path", "http://127.0.0.1.example.org"):
+            with self.subTest(origin=origin), self.assertRaises(api.OAuthError):
+                api.routers(api_key="test-key", base_url=origin)
+        self.assertEqual(self.calls, [])
+        self.status = 302
+        with self.assertRaises(BGPAPIError):
+            api.routers(api_key="test-key")
+        self.assertEqual(len(self.calls), 1)
+
+    def test_api_key_removed_from_transport_error(self):
+        def fail(request, **kwargs):
+            raise requests.ConnectionError("Offline", request=request)
+
+        with patch.object(requests.Session, "send", side_effect=fail):
+            with self.assertRaises(requests.ConnectionError) as caught:
+                api.routers(api_key="test-key")
+        self.assertNotIn("x-api-key", caught.exception.request.headers)

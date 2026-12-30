@@ -1,7 +1,8 @@
-"""Compatibility names. The shared OAuth package owns the service defaults."""
+"""Public client settings, available with or without OAuth support."""
 
-from bgproutes_auth.utils.config import config
+import os
 
-BASE_URL = config.BGP_API_BASE_URL
-OAUTH_ISSUER = config.BGP_OAUTH_ISSUER
+DEFAULT_BASE_URL = "https://api.bgproutes.io"
+BASE_URL = os.getenv("BGP_API_BASE_URL", DEFAULT_BASE_URL)
+OAUTH_ISSUER = os.getenv("BGP_OAUTH_ISSUER", "https://oauth.bgproutes.io")
 API_VERSION = "v1"

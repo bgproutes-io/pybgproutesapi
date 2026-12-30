@@ -3,7 +3,7 @@
 This document describes the public `pybgproutesapi` Python wrappers. All functions accept:
 
 - `base_url` selects the Data API origin and overrides `BGP_API_BASE_URL`. The default is `https://api.bgproutes.io`. The client appends `/v1`.
-- `api_key` supplies an explicit API key. If omitted or set to `None`, the client uses `BGP_API_KEY` when set, then a saved OAuth login for the current issuer and API origin. See [Authentication](../README.md#authentication) for setup and examples.
+- `api_key` supplies an explicit API key. If omitted or set to `None`, the client uses `BGP_API_KEY` when set, then a saved OAuth login if the optional `bgproutes-auth` package is installed. See [Authentication](../README.md#authentication) for setup and examples.
 - `details`: default `False`. If `False`, functions return the API `data` field only. If `True`, functions return the full API envelope with `seconds`, `bytes`, optional `info`, and `data`.
 
 Filters documented as list/string accept either a list or a comma-separated string. This includes `rov_status_filter` and `aspa_status_filter` on `rib`, `updates`, and `count`. Use a single feed name such as `"bmp_adj_in_pre"` for `bmp_feed_type`. Prefix filters accept `[("<<", "203.0.113.0/24")]` or `"<<:203.0.113.0/24"`.
