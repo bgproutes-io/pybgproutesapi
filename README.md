@@ -185,3 +185,17 @@ For all other inquiries, contact us at:
 ## 📝 License
 
 GPLv3
+
+
+## Family-aware reads
+
+Use the keyword arguments `data_afi` and `data_safi` to select a family on an
+internal API instance. Existing positional arguments remain available. For
+example, `api.rib(vp, date, data_safi=128, label_filter=[16000])` selects L3VPN
+routes. Structured filters, such as `nlri_exact_match` and
+`flow_component_filter`, are sent as JSON POST fields.
+
+The server selects its operating mode. A public instance accepts unicast
+(SAFI 1) and returns the legacy response. Internal responses follow the
+reader's family-specific format. Vantage point objects expose the per-family
+sizes through `rib_sizes` when the server includes them.

@@ -1,3 +1,4 @@
+from ..utils.read_options import route_options
 from typing import Any, List, Optional, Tuple, Union
 
 from ..utils.query import _csv, get, post
@@ -40,6 +41,10 @@ def bmp_rib_with_status(
     base_url: str = None,
     api_key: str = None,
     get_metadata: bool = False,
+    *,
+    data_safi: Optional[int] = None,
+    direction: Optional[str] = None,
+    **route_filters: Any,
 ) -> Any:
     """Query `/bmp_rib_with_status` for one BMP VP."""
     params = {
@@ -64,8 +69,15 @@ def bmp_rib_with_status(
         "stop_index": stop_index,
         "get_metadata": get_metadata,
     }
+    filters = route_options(route_filters)
+    params.update(filters)
+    if data_safi is not None:
+        params["data_safi"] = data_safi
+    if direction is not None:
+        params["direction"] = direction
 
-    if (
+
+    if (filters or direction is not None or
         isinstance(prefix_exact_match, list)
         and len(prefix_exact_match) > 10
     ) or (
@@ -101,6 +113,11 @@ def bmp_updates_for_analysis(
     base_url: str = None,
     api_key: str = None,
     get_metadata: bool = False,
+    *,
+    data_safi: Optional[int] = None,
+    aspath_exact_match: Optional[Union[List[str], str]] = None,
+    type_filter: Optional[str] = None,
+    **route_filters: Any,
 ) -> Any:
     """Query `/bmp_updates_for_analysis` for one BMP VP."""
     params = {
@@ -126,8 +143,19 @@ def bmp_updates_for_analysis(
         "aspa_status_filter": _csv(aspa_status_filter),
         "get_metadata": get_metadata,
     }
+    filters = route_options(route_filters)
+    params.update(filters)
+    if data_safi is not None:
+        params["data_safi"] = data_safi
+    if aspath_exact_match is not None:
+        params["aspath_exact_match"] = _csv(aspath_exact_match)
+    if type_filter is not None:
+        params["type_filter"] = type_filter
 
-    if isinstance(prefix_exact_match, list) and len(prefix_exact_match) > 10:
+
+    if (filters or aspath_exact_match is not None or type_filter is not None
+        or (isinstance(prefix_exact_match, list) and len(prefix_exact_match) > 10)
+    ):
         return post("/bmp_updates_for_analysis", params, details, base_url=base_url, api_key=api_key)
     return get("/bmp_updates_for_analysis", params, details, base_url=base_url, api_key=api_key)
 
